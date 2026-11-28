@@ -28,8 +28,9 @@ class AdminApp extends StatelessWidget {
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(
         seedColor: const Color(0xffd99b25),
-        brightness: Brightness.dark,
+        brightness: Brightness.light,
       ),
+      scaffoldBackgroundColor: const Color(0xfffaf8f4),
       useMaterial3: true,
     ),
     home: const AdminLoginPage(),
@@ -618,23 +619,73 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xfffaf8f4),
     appBar: AppBar(
-      title: const Text('MAMPIR Admin Dashboard'),
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      elevation: 0,
+      titleSpacing: 24,
+      title: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xffe09f1f), Color(0xffc97a16)],
+              ),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.local_cafe_rounded, color: Colors.white, size: 20),
+          ),
+          const SizedBox(width: 12),
+          const Text(
+            'MAMPIR Admin',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 18,
+              color: Color(0xff1f2937),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xffecfdf5),
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(color: const Color(0xffa7f3d0)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.circle, size: 8, color: Color(0xff10b981)),
+                const SizedBox(width: 6),
+                Text(
+                  'Supabase Online • ${places.length} Cafe',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xff065f46),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
       actions: [
-        FilledButton.tonalIcon(
+        IconButton(
           onPressed: () async {
             try {
               await syncGoogle();
             } catch (e) {
               if (context.mounted) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text('$e')));
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
               }
             }
           },
           icon: const Icon(Icons.sync),
-          label: const Text('Sinkron Google'),
+          tooltip: 'Sinkron Google API',
         ),
         IconButton(
           onPressed: () => manageLookupValues(
@@ -643,7 +694,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
             values: categories,
           ),
           icon: const Icon(Icons.category_outlined),
-          tooltip: 'Kelola kategori',
+          tooltip: 'Kelola Kategori',
         ),
         IconButton(
           onPressed: () => manageLookupValues(
@@ -652,7 +703,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
             values: preferences,
           ),
           icon: const Icon(Icons.tune),
-          tooltip: 'Kelola preferensi',
+          tooltip: 'Preferensi & Fasilitas',
         ),
         IconButton(
           onPressed: showStats,
@@ -662,16 +713,25 @@ class _AdminDashboardState extends State<AdminDashboard> {
         IconButton(
           onPressed: loadPlaces,
           icon: const Icon(Icons.refresh),
-          tooltip: 'Muat ulang',
+          tooltip: 'Muat Ulang Data',
         ),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 20),
-          child: Center(child: Text('Data tersinkron Supabase')),
+        const SizedBox(width: 4),
+        TextButton.icon(
+          onPressed: () => Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const AdminLoginPage()),
+          ),
+          icon: const Icon(Icons.logout_rounded, size: 18, color: Colors.redAccent),
+          label: const Text('Keluar', style: TextStyle(color: Colors.redAccent)),
         ),
+        const SizedBox(width: 16),
       ],
+      bottom: const PreferredSize(
+        preferredSize: Size.fromHeight(1),
+        child: Divider(height: 1, color: Color(0xffe5e7eb)),
+      ),
     ),
     body: Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
       child: loading
           ? const Center(child: CircularProgressIndicator())
           : error != null
@@ -682,9 +742,26 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Katalog tempat (${filteredPlaces.length} dari ${places.length})',
-                      style: Theme.of(context).textTheme.headlineSmall,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Katalog Tempat Cafe',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xff1f2937),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Menampilkan ${filteredPlaces.length} dari ${places.length} data cafe & coffee shop di Purwokerto',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xff6b7280),
+                          ),
+                        ),
+                      ],
                     ),
                     FilledButton.icon(
                       onPressed: () async {
@@ -700,7 +777,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Tempat baru berhasil ditambahkan ke Supabase!'),
+                                  content: Text('Cafe baru berhasil ditambahkan ke Supabase!'),
                                 ),
                               );
                             }
@@ -716,12 +793,23 @@ class _AdminDashboardState extends State<AdminDashboard> {
                           }
                         }
                       },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xffd99b25),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
                       icon: const Icon(Icons.add),
-                      label: const Text('Tambah Tempat Baru (WADM-3)'),
+                      label: const Text(
+                        'Tambah Tempat Baru (WADM-3)',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 Row(
                   children: [
                     Expanded(
@@ -729,16 +817,25 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       child: TextField(
                         controller: searchController,
                         decoration: InputDecoration(
+                          filled: true,
+                          fillColor: Colors.white,
                           hintText: 'Cari tempat berdasarkan nama, kategori, atau alamat (WADM-2)...',
-                          prefixIcon: const Icon(Icons.search),
+                          prefixIcon: const Icon(Icons.search, color: Color(0xffd99b25)),
                           suffixIcon: searchController.text.isNotEmpty
                               ? IconButton(
                                   icon: const Icon(Icons.clear),
                                   onPressed: () => setState(() => searchController.clear()),
                                 )
                               : null,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Color(0xffe5e7eb)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Color(0xffd99b25), width: 1.5),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         ),
                         onChanged: (_) => setState(() {}),
                       ),
@@ -749,9 +846,18 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       child: DropdownButtonFormField<String>(
                         initialValue: selectedZone,
                         decoration: InputDecoration(
+                          filled: true,
+                          fillColor: Colors.white,
                           labelText: 'Filter 7 Zona Wilayah (WADM-2)',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Color(0xffe5e7eb)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Color(0xffd99b25), width: 1.5),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         ),
                         items: zones
                             .map((z) => DropdownMenuItem(value: z, child: Text(z, overflow: TextOverflow.ellipsis)))
@@ -761,138 +867,246 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 Expanded(
-                  child: Card(
-                    child: filteredPlaces.isEmpty
-                        ? const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(32),
-                              child: Text(
-                                'Tidak ada tempat kuliner yang sesuai dengan pencarian atau filter zona.',
-                                style: TextStyle(color: Colors.grey),
-                              ),
+                  child: filteredPlaces.isEmpty
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(32),
+                            child: Text(
+                              'Tidak ada cafe yang sesuai dengan pencarian atau filter zona.',
+                              style: TextStyle(color: Colors.grey),
                             ),
-                          )
-                        : ListView.separated(
-                            itemCount: filteredPlaces.length,
-                            separatorBuilder: (_, index) => const Divider(height: 1),
-                            itemBuilder: (_, index) {
-                              final place = filteredPlaces[index];
-                              return ListTile(
-                                leading: CircleAvatar(
-                                  backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                                  child: Icon(
-                                    place['category'] == 'Warkop'
-                                        ? Icons.coffee_rounded
-                                        : place['category'] == 'Restoran'
-                                            ? Icons.restaurant_rounded
-                                            : Icons.local_cafe_rounded,
-                                    color: Theme.of(context).colorScheme.primary,
+                          ),
+                        )
+                      : ListView.separated(
+                          itemCount: filteredPlaces.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 12),
+                          itemBuilder: (_, index) {
+                            final place = filteredPlaces[index];
+                            final imgUrl = '${place['image_url'] ?? ''}'.trim();
+                            final menuCount = ((place['menu_highlights'] as List<dynamic>?) ?? const []).length;
+                            return Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: const Color(0xffe5e7eb)),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x0a000000),
+                                    blurRadius: 8,
+                                    offset: Offset(0, 2),
                                   ),
-                                ),
-                                title: Row(
-                                  children: [
-                                    Text(
-                                      '${place['name'] ?? '-'}',
-                                      style: const TextStyle(fontWeight: FontWeight.bold),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        '${place['category'] ?? 'Cafe'} • ${place['city'] ?? 'Purwokerto'}',
-                                        style: const TextStyle(fontSize: 11),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                subtitle: Text(
-                                  '${place['address'] ?? '-'}\nBudget: Rp ${place['min_price'] ?? 0} - Rp ${place['max_price'] ?? 0} • Rating: ${place['rating'] ?? '-'} ★',
-                                ),
-                                isThreeLine: true,
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    OutlinedButton.icon(
-                                      onPressed: () async {
-                                        final updatedMenu =
-                                            await showMenuEditor(
-                                              context,
-                                              place,
-                                            );
-                                        if (updatedMenu == null) return;
-                                        try {
-                                          await savePlace({
-                                            ...place,
-                                            'menu_highlights': updatedMenu,
-                                          });
-                                          if (context.mounted) {
-                                            ScaffoldMessenger.of(
-                                              context,
-                                            ).showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                  'Menu berhasil diperbarui & disinkronkan!',
+                                ],
+                              ),
+                              child: Row(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: imgUrl.isNotEmpty
+                                        ? Image.network(
+                                            imgUrl,
+                                            width: 84,
+                                            height: 68,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, _, _) => Container(
+                                              width: 84,
+                                              height: 68,
+                                              color: const Color(0xfff3f4f6),
+                                              child: const Icon(Icons.local_cafe_rounded, color: Color(0xffd99b25)),
+                                            ),
+                                          )
+                                        : Container(
+                                            width: 84,
+                                            height: 68,
+                                            color: const Color(0xfff3f4f6),
+                                            child: const Icon(Icons.local_cafe_rounded, color: Color(0xffd99b25)),
+                                          ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                '${place['name'] ?? '-'}',
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 15,
+                                                  color: Color(0xff1f2937),
+                                                ),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xfffef3c7),
+                                                borderRadius: BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                '${place['category'] ?? 'Cafe'}',
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xffb45309),
                                                 ),
                                               ),
-                                            );
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xffe0f2fe),
+                                                borderRadius: BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                '${place['city'] ?? 'Purwokerto'}',
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Color(0xff0369a1),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.location_on_outlined, size: 14, color: Color(0xff6b7280)),
+                                            const SizedBox(width: 4),
+                                            Expanded(
+                                              child: Text(
+                                                '${place['address'] ?? '-'}',
+                                                style: const TextStyle(fontSize: 12, color: Color(0xff6b7280)),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Wrap(
+                                          spacing: 14,
+                                          runSpacing: 4,
+                                          children: [
+                                            Text(
+                                              'Rp ${place['min_price'] ?? 0} - Rp ${place['max_price'] ?? 0}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xff059669),
+                                              ),
+                                            ),
+                                            Text(
+                                              '★ ${place['rating'] ?? '-'}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xffd97706),
+                                              ),
+                                            ),
+                                            Text(
+                                              '🕒 ${place['open_hours'] ?? '-'}',
+                                              style: const TextStyle(fontSize: 12, color: Color(0xff6b7280)),
+                                            ),
+                                            Text(
+                                              '🍴 $menuCount Menu',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xffb45309),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      OutlinedButton.icon(
+                                        onPressed: () async {
+                                          final updatedMenu = await showMenuEditor(context, place);
+                                          if (updatedMenu == null) return;
+                                          try {
+                                            await savePlace({
+                                              ...place,
+                                              'menu_highlights': updatedMenu,
+                                            });
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                const SnackBar(
+                                                  content: Text('Menu berhasil diperbarui & disinkronkan!'),
+                                                ),
+                                              );
+                                            }
+                                          } catch (e) {
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text('$e')),
+                                              );
+                                            }
                                           }
-                                        } catch (e) {
-                                          if (context.mounted) {
-                                            ScaffoldMessenger.of(
-                                              context,
-                                            ).showSnackBar(
-                                              SnackBar(content: Text('$e')),
-                                            );
-                                          }
-                                        }
-                                      },
-                                      icon: const Icon(
-                                        Icons.restaurant_menu_rounded,
-                                        size: 16,
+                                        },
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: const Color(0xffb45309),
+                                          side: const BorderSide(color: Color(0xfffde68a)),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                        ),
+                                        icon: const Icon(Icons.restaurant_menu_rounded, size: 16),
+                                        label: const Text('Menu'),
                                       ),
-                                      label: const Text('Menu'),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    FilledButton.tonal(
-                                      onPressed: () async {
-                                        final edited = await showPlaceEditor(
-                                          context,
-                                          place,
-                                          token: widget.token,
-                                          categories: categories,
-                                          preferences: preferences,
-                                        );
-                                        if (edited == null) return;
-                                        try {
-                                          await savePlace(edited);
-                                        } catch (e) {
-                                          if (context.mounted) {
-                                            ScaffoldMessenger.of(
-                                              context,
-                                            ).showSnackBar(SnackBar(content: Text('$e')));
+                                      const SizedBox(width: 8),
+                                      OutlinedButton.icon(
+                                        onPressed: () async {
+                                          final edited = await showPlaceEditor(
+                                            context,
+                                            place,
+                                            token: widget.token,
+                                            categories: categories,
+                                            preferences: preferences,
+                                          );
+                                          if (edited == null) return;
+                                          try {
+                                            await savePlace(edited);
+                                          } catch (e) {
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text('$e')),
+                                              );
+                                            }
                                           }
-                                        }
-                                      },
-                                      child: const Text('Edit'),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    IconButton(
-                                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                                      tooltip: 'Hapus Tempat (WADM-5)',
-                                      onPressed: () => deletePlace(place),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                  ),
+                                        },
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: const Color(0xff1f2937),
+                                          backgroundColor: const Color(0xfffffbf0),
+                                          side: const BorderSide(color: Color(0xfffcd34d)),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                        ),
+                                        icon: const Icon(Icons.edit_outlined, size: 16),
+                                        label: const Text('Edit'),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      IconButton(
+                                        icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                                        tooltip: 'Hapus Tempat (WADM-5)',
+                                        onPressed: () => deletePlace(place),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
                 ),
               ],
             ),
@@ -1186,6 +1400,92 @@ Future<List<Map<String, dynamic>>?> showMenuEditor(
   );
 }
 
+Widget buildFacilitiesSelector({
+  required TextEditingController facilitiesController,
+  required List<Map<String, dynamic>> preferences,
+}) {
+  const defaultOptions = [
+    'WiFi',
+    'Colokan',
+    'AC',
+    'Indoor',
+    'Outdoor',
+    'Parkir',
+    'Mushola',
+    'Musik',
+    'Romantis',
+    'Lesehan',
+    'Ramah Hewan',
+  ];
+  final allOptions = <String>{
+    ...defaultOptions,
+    ...preferences.map((e) => '${e['name'] ?? ''}'.trim()).where((s) => s.isNotEmpty),
+  }.toList();
+
+  return StatefulBuilder(
+    builder: (ctx, setFacState) {
+      final selectedSet = facilitiesController.text
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toSet();
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 10),
+          const Text(
+            'Fasilitas Tersedia (klik untuk pilih/hapus):',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: allOptions.map((opt) {
+              final isSelected = selectedSet.any(
+                (s) => s.toLowerCase() == opt.toLowerCase(),
+              );
+              return FilterChip(
+                label: Text(opt, style: const TextStyle(fontSize: 12)),
+                selected: isSelected,
+                selectedColor: const Color(0xfffef3c7),
+                checkmarkColor: const Color(0xffb45309),
+                onSelected: (checked) {
+                  final next = facilitiesController.text
+                      .split(',')
+                      .map((e) => e.trim())
+                      .where((e) => e.isNotEmpty)
+                      .toList();
+                  if (checked) {
+                    if (!next.any((e) => e.toLowerCase() == opt.toLowerCase())) {
+                      next.add(opt);
+                    }
+                  } else {
+                    next.removeWhere((e) => e.toLowerCase() == opt.toLowerCase());
+                  }
+                  setFacState(() {
+                    facilitiesController.text = next.join(', ');
+                  });
+                },
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: facilitiesController,
+            decoration: const InputDecoration(
+              labelText: 'Fasilitas (atau ketik manual, pisahkan koma)',
+              hintText: 'WiFi, Colokan, AC, Parkir',
+            ),
+            onChanged: (_) => setFacState(() {}),
+          ),
+        ],
+      );
+    },
+  );
+}
+
 Future<Map<String, dynamic>?> showPlaceEditor(
   BuildContext context,
   Map<String, dynamic> source, {
@@ -1269,12 +1569,9 @@ Future<Map<String, dynamic>?> showPlaceEditor(
                 onChanged: (value) =>
                     selectedCategory = value ?? selectedCategory,
               ),
-              TextField(
-                controller: facilities,
-                decoration: const InputDecoration(
-                  labelText: 'Preferensi/fasilitas (pisahkan koma)',
-                  hintText: 'WiFi, Colokan, AC, Parkir',
-                ),
+              buildFacilitiesSelector(
+                facilitiesController: facilities,
+                preferences: preferences,
               ),
               Row(
                 children: [
@@ -1514,12 +1811,9 @@ Future<Map<String, dynamic>?> showAddPlaceDialog(
                   decoration: const InputDecoration(labelText: 'Deskripsi Singkat'),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: facilities,
-                  decoration: const InputDecoration(
-                    labelText: 'Fasilitas (pisahkan dengan koma)',
-                    hintText: 'WiFi, Colokan, AC, Parkir',
-                  ),
+                buildFacilitiesSelector(
+                  facilitiesController: facilities,
+                  preferences: preferences,
                 ),
               ],
             ),
