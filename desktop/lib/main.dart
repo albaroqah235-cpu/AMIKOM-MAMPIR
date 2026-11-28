@@ -51,6 +51,102 @@ class AdminApp extends StatelessWidget {
   );
 }
 
+class MandalaBackgroundOrnament extends StatelessWidget {
+  const MandalaBackgroundOrnament({super.key, this.isDark = true});
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: CustomPaint(
+        painter: _MandalaPainter(isDark: isDark),
+        size: Size.infinite,
+      ),
+    );
+  }
+}
+
+class _MandalaPainter extends CustomPainter {
+  _MandalaPainter({required this.isDark});
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final linePaint = Paint()
+      ..color = const Color(0xffd99b25).withValues(alpha: isDark ? 0.16 : 0.12)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+
+    void drawCornerMandala(Offset center, double maxR) {
+      for (int i = 1; i <= 4; i++) {
+        canvas.drawCircle(center, maxR * (i / 4.0), linePaint);
+      }
+      for (int a = 0; a < 12; a++) {
+        final rad = a * (3.14159265 / 6);
+        final p1 = Offset(
+          center.dx + (maxR * 0.25) * _cos(rad),
+          center.dy + (maxR * 0.25) * _sin(rad),
+        );
+        final p2 = Offset(
+          center.dx + maxR * _cos(rad),
+          center.dy + maxR * _sin(rad),
+        );
+        canvas.drawLine(p1, p2, linePaint);
+      }
+    }
+
+    drawCornerMandala(Offset(size.width, 0), 210);
+    drawCornerMandala(Offset(0, size.height), 190);
+
+    // 4-point star sparkles
+    final starPaint = Paint()
+      ..color = const Color(0xffd99b25).withValues(alpha: isDark ? 0.22 : 0.18)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+
+    void drawSparkle(Offset c, double r) {
+      final path = Path()
+        ..moveTo(c.dx, c.dy - r)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r)
+        ..close();
+      canvas.drawPath(path, starPaint);
+    }
+
+    drawSparkle(Offset(size.width * 0.14, size.height * 0.22), 14);
+    drawSparkle(Offset(size.width * 0.50, size.height * 0.08), 11);
+    drawSparkle(Offset(size.width * 0.84, size.height * 0.78), 14);
+  }
+
+  double _cos(double x) {
+    // Taylor / Dart math not needed if we import dart:math, or simple approx
+    return _mathCos(x);
+  }
+
+  double _sin(double x) => _mathSin(x);
+
+  @override
+  bool shouldRepaint(covariant _MandalaPainter oldDelegate) =>
+      oldDelegate.isDark != isDark;
+}
+
+double _mathCos(double x) {
+  // simple accurate cosine using Taylor series reduced to [-pi, pi]
+  const pi = 3.141592653589793;
+  while (x > pi) {
+    x -= 2 * pi;
+  }
+  while (x < -pi) {
+    x += 2 * pi;
+  }
+  final x2 = x * x;
+  return 1 - x2 / 2 + x2 * x2 / 24 - x2 * x2 * x2 / 720;
+}
+
+double _mathSin(double x) => _mathCos(x - 1.5707963267948966);
+
 class AdminLoginPage extends StatefulWidget {
   const AdminLoginPage({super.key});
   @override
@@ -61,7 +157,19 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   final email = TextEditingController();
   final password = TextEditingController();
   bool loading = false;
+  bool obscurePassword = true;
+  bool rememberMe = false;
   String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    final savedEmail = html.window.localStorage['mampir_admin_email'];
+    if (savedEmail != null && savedEmail.isNotEmpty) {
+      email.text = savedEmail;
+      rememberMe = true;
+    }
+  }
 
   Future<void> login() async {
     setState(() {
@@ -89,6 +197,11 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
       if (token == null || token.isEmpty) {
         throw Exception('Token login tidak tersedia.');
       }
+      if (rememberMe) {
+        html.window.localStorage['mampir_admin_email'] = email.text.trim();
+      } else {
+        html.window.localStorage.remove('mampir_admin_email');
+      }
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
@@ -108,57 +221,268 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: SizedBox(
-        width: 420,
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.admin_panel_settings, size: 56),
-                const SizedBox(height: 12),
-                Text(
-                  'MAMPIR Admin',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 24),
-                TextField(
-                  controller: email,
-                  decoration: const InputDecoration(labelText: 'Email admin'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: password,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Password'),
-                  onSubmitted: (_) => login(),
-                ),
-                if (error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+  Widget build(BuildContext context) {
+    const bgNavy = Color(0xff0d1526);
+    const cardNavy = Color(0xff152036);
+    const inputBg = Color(0xff121c30);
+    const borderNavy = Color(0xff25334d);
+    const gold = Color(0xffe0a82e);
+
+    return Scaffold(
+      backgroundColor: bgNavy,
+      body: Stack(
+        children: [
+          const MandalaBackgroundOrnament(isDark: true),
+          Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Container(
+                width: 660,
+                padding: const EdgeInsets.fromLTRB(36, 36, 36, 22),
+                decoration: BoxDecoration(
+                  color: cardNavy,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: borderNavy),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x66000000),
+                      blurRadius: 32,
+                      offset: Offset(0, 14),
                     ),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: loading ? null : login,
-                  child: loading
-                      ? const CircularProgressIndicator()
-                      : const Text('Masuk'),
+                  ],
                 ),
-              ],
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        // Left Branding Column
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: gold.withValues(alpha: 0.55),
+                                    width: 1.5,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: gold.withValues(alpha: 0.25),
+                                      blurRadius: 24,
+                                      spreadRadius: 1,
+                                    ),
+                                  ],
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(18),
+                                  child: Image.asset(
+                                    'assets/logo.jpg',
+                                    width: 88,
+                                    height: 88,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              const Text(
+                                'MAMPIR',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xff2b2720),
+                                  borderRadius: BorderRadius.circular(99),
+                                  border: Border.all(
+                                    color: gold.withValues(alpha: 0.45),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'PORTAL ADMINISTRATOR',
+                                  style: TextStyle(
+                                    color: gold,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              const Text(
+                                'Masuk untuk mengelola data\ndan sistem MAMPIR',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Color(0xff94a3b8),
+                                  fontSize: 12,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 200,
+                          margin: const EdgeInsets.symmetric(horizontal: 28),
+                          color: borderNavy,
+                        ),
+                        // Right Login Form Column
+                        Expanded(
+                          flex: 6,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextField(
+                                controller: email,
+                                style: const TextStyle(color: Colors.white, fontSize: 14),
+                                decoration: InputDecoration(
+                                  filled: true,
+                                  fillColor: inputBg,
+                                  hintText: 'Email Administrator',
+                                  hintStyle: const TextStyle(color: Color(0xff64748b), fontSize: 13.5),
+                                  prefixIcon: const Icon(Icons.mail_outline_rounded, color: gold, size: 19),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: const BorderSide(color: borderNavy),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: const BorderSide(color: gold, width: 1.4),
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: password,
+                                obscureText: obscurePassword,
+                                style: const TextStyle(color: Colors.white, fontSize: 14),
+                                onSubmitted: (_) => login(),
+                                decoration: InputDecoration(
+                                  filled: true,
+                                  fillColor: inputBg,
+                                  hintText: 'Kata Sandi',
+                                  hintStyle: const TextStyle(color: Color(0xff64748b), fontSize: 13.5),
+                                  prefixIcon: const Icon(Icons.lock_outline_rounded, color: gold, size: 19),
+                                  suffixIcon: IconButton(
+                                    onPressed: () => setState(() => obscurePassword = !obscurePassword),
+                                    icon: Icon(
+                                      obscurePassword
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      color: const Color(0xff94a3b8),
+                                      size: 19,
+                                    ),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: const BorderSide(color: borderNavy),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: const BorderSide(color: gold, width: 1.4),
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: Checkbox(
+                                      value: rememberMe,
+                                      activeColor: gold,
+                                      side: const BorderSide(color: Color(0xff475569)),
+                                      onChanged: (v) => setState(() => rememberMe = v ?? false),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Text(
+                                    'Ingat saya di perangkat ini',
+                                    style: TextStyle(color: Color(0xff94a3b8), fontSize: 12),
+                                  ),
+                                ],
+                              ),
+                              if (error != null) ...[
+                                const SizedBox(height: 10),
+                                Text(
+                                  error!,
+                                  style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+                                ),
+                              ],
+                              const SizedBox(height: 16),
+                              SizedBox(
+                                height: 46,
+                                child: FilledButton(
+                                  onPressed: loading ? null : login,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: gold,
+                                    foregroundColor: bgNavy,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  child: loading
+                                      ? const SizedBox(
+                                          width: 20,
+                                          height: 20,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: bgNavy,
+                                          ),
+                                        )
+                                      : const Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Text(
+                                              'Masuk ke Dashboard',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 14,
+                                              ),
+                                            ),
+                                            SizedBox(width: 8),
+                                            Icon(Icons.arrow_forward_rounded, size: 18),
+                                          ],
+                                        ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    const Text(
+                      '© 2026 Tim Proyek PML MAMPIR',
+                      style: TextStyle(color: Color(0xff64748b), fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 class AdminDashboard extends StatefulWidget {
@@ -663,19 +987,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
             child: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xffe09f1f), Color(0xffc97a16)],
-                    ),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.local_cafe_rounded,
-                    color: Colors.white,
-                    size: 22,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.asset(
+                    'assets/logo.jpg',
+                    width: 40,
+                    height: 40,
+                    fit: BoxFit.cover,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -766,41 +1084,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    child: Text(
-                      'MANAJEMEN DATA',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                        color: mutedColor,
-                      ),
-                    ),
-                  ),
-                  ListTile(
-                    dense: true,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    leading: Icon(Icons.category_outlined, size: 19, color: titleColor),
-                    title: Text('Kelola Kategori', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: titleColor)),
-                    onTap: () => manageLookupValues(
-                      table: 'categories',
-                      title: 'kategori',
-                      values: categories,
-                    ),
-                  ),
-                  ListTile(
-                    dense: true,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    leading: Icon(Icons.tune, size: 19, color: titleColor),
-                    title: Text('Preferensi & Fasilitas', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: titleColor)),
-                    onTap: () => manageLookupValues(
-                      table: 'preferences',
-                      title: 'preferensi/fasilitas',
-                      values: preferences,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     child: Text(
@@ -1031,9 +1314,12 @@ class _AdminDashboardState extends State<AdminDashboard> {
         children: [
           _buildSidebar(context, isDark),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-              child: loading
+            child: Stack(
+              children: [
+                MandalaBackgroundOrnament(isDark: isDark),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+                  child: loading
                   ? const Center(child: CircularProgressIndicator())
                   : error != null
                   ? Center(child: Text(error!))
@@ -1411,6 +1697,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         ),
                       ],
                     ),
+                ),
+              ],
             ),
           ),
         ],
