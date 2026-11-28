@@ -17,23 +17,37 @@ const supabaseAnonKey = String.fromEnvironment(
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im96dHFob2ZhYWRqbGRqcm93cmd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NzM4MzEsImV4cCI6MjExMDU0OTgzMX0.Do3ET862Lik6anMGmazYswh_8hBCX6Iz_80jqWuI4-U',
 );
 
+final ValueNotifier<ThemeMode> adminThemeMode = ValueNotifier(ThemeMode.light);
+
 void main() => runApp(const AdminApp());
 
 class AdminApp extends StatelessWidget {
   const AdminApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'MAMPIR Admin',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xffd99b25),
-        brightness: Brightness.light,
+  Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
+    valueListenable: adminThemeMode,
+    builder: (_, mode, _) => MaterialApp(
+      title: 'MAMPIR Admin',
+      debugShowCheckedModeBanner: false,
+      themeMode: mode,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xffd99b25),
+          brightness: Brightness.light,
+        ),
+        scaffoldBackgroundColor: const Color(0xfffaf8f4),
+        useMaterial3: true,
       ),
-      scaffoldBackgroundColor: const Color(0xfffaf8f4),
-      useMaterial3: true,
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xffd99b25),
+          brightness: Brightness.dark,
+        ),
+        scaffoldBackgroundColor: const Color(0xff14171d),
+        useMaterial3: true,
+      ),
+      home: const AdminLoginPage(),
     ),
-    home: const AdminLoginPage(),
   );
 }
 
@@ -77,7 +91,12 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
       }
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => AdminDashboard(token: token)),
+        MaterialPageRoute(
+          builder: (_) => AdminDashboard(
+            token: token,
+            adminEmail: email.text.trim(),
+          ),
+        ),
       );
     } catch (e) {
       if (mounted) {
@@ -143,8 +162,13 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
 }
 
 class AdminDashboard extends StatefulWidget {
-  const AdminDashboard({super.key, required this.token});
+  const AdminDashboard({
+    super.key,
+    required this.token,
+    this.adminEmail = 'admin@mampir.id',
+  });
   final String token;
+  final String adminEmail;
   @override
   State<AdminDashboard> createState() => _AdminDashboardState();
 }
@@ -617,55 +641,321 @@ class _AdminDashboardState extends State<AdminDashboard> {
     loadPlaces();
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xfffaf8f4),
-    appBar: AppBar(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.white,
-      elevation: 0,
-      titleSpacing: 24,
-      title: Row(
+  Widget _buildSidebar(BuildContext context, bool isDark) {
+    final bg = isDark ? const Color(0xff1b1f27) : Colors.white;
+    final border = isDark ? const Color(0xff2c3340) : const Color(0xffe5e7eb);
+    final titleColor = isDark ? Colors.white : const Color(0xff1f2937);
+    final mutedColor = isDark ? const Color(0xff9ca3af) : const Color(0xff6b7280);
+    final emailDisplay = widget.adminEmail.isNotEmpty
+        ? widget.adminEmail
+        : 'admin@mampir.id';
+
+    return Container(
+      width: 264,
+      decoration: BoxDecoration(
+        color: bg,
+        border: Border(right: BorderSide(color: border)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xffe09f1f), Color(0xffc97a16)],
-              ),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(Icons.local_cafe_rounded, color: Colors.white, size: 20),
-          ),
-          const SizedBox(width: 12),
-          const Text(
-            'MAMPIR Admin',
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 18,
-              color: Color(0xff1f2937),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xffecfdf5),
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: const Color(0xffa7f3d0)),
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.circle, size: 8, color: Color(0xff10b981)),
-                const SizedBox(width: 6),
-                Text(
-                  'Supabase Online • ${places.length} Cafe',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xff065f46),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xffe09f1f), Color(0xffc97a16)],
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.local_cafe_rounded,
+                    color: Colors.white,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'MAMPIR',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 17,
+                        letterSpacing: 0.4,
+                        color: titleColor,
+                      ),
+                    ),
+                    Container(
+                      margin: const EdgeInsets.only(top: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xfffef3c7),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: const Text(
+                        'ADMIN DASHBOARD',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xffb45309),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xff14261f) : const Color(0xffecfdf5),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isDark ? const Color(0xff1f4738) : const Color(0xffa7f3d0),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.circle, size: 8, color: Color(0xff10b981)),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Supabase Online',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? const Color(0xff6ee7b7) : const Color(0xff065f46),
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.black26 : Colors.white,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '${places.length} Cafe',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: mutedColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Text(
+                      'MANAJEMEN DATA',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                        color: mutedColor,
+                      ),
+                    ),
+                  ),
+                  ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    leading: Icon(Icons.category_outlined, size: 19, color: titleColor),
+                    title: Text('Kelola Kategori', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: titleColor)),
+                    onTap: () => manageLookupValues(
+                      table: 'categories',
+                      title: 'kategori',
+                      values: categories,
+                    ),
+                  ),
+                  ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    leading: Icon(Icons.tune, size: 19, color: titleColor),
+                    title: Text('Preferensi & Fasilitas', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: titleColor)),
+                    onTap: () => manageLookupValues(
+                      table: 'preferences',
+                      title: 'preferensi/fasilitas',
+                      values: preferences,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Text(
+                      'AKSI & SINKRONISASI',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                        color: mutedColor,
+                      ),
+                    ),
+                  ),
+                  ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    leading: Icon(Icons.sync, size: 19, color: titleColor),
+                    title: Text('Sinkron Google API', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: titleColor)),
+                    onTap: () async {
+                      try {
+                        await syncGoogle();
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+                        }
+                      }
+                    },
+                  ),
+                  ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    leading: Icon(Icons.refresh, size: 19, color: titleColor),
+                    title: Text('Muat Ulang Data', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: titleColor)),
+                    onTap: loadPlaces,
+                  ),
+                  const SizedBox(height: 18),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Text(
+                      'TEMA TAMPILAN',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                        color: mutedColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  ValueListenableBuilder<ThemeMode>(
+                    valueListenable: adminThemeMode,
+                    builder: (_, mode, _) => Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xff14171d) : const Color(0xfff3f4f6),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: border),
+                      ),
+                      child: Row(
+                        children: [
+                          _themeChoiceChip(
+                            icon: Icons.dark_mode_outlined,
+                            label: 'Gelap',
+                            selected: mode == ThemeMode.dark,
+                            isDark: isDark,
+                            onTap: () => adminThemeMode.value = ThemeMode.dark,
+                          ),
+                          _themeChoiceChip(
+                            icon: Icons.light_mode_outlined,
+                            label: 'Terang',
+                            selected: mode == ThemeMode.light,
+                            isDark: isDark,
+                            onTap: () => adminThemeMode.value = ThemeMode.light,
+                          ),
+                          _themeChoiceChip(
+                            icon: Icons.laptop_mac_rounded,
+                            label: 'Sistem',
+                            selected: mode == ThemeMode.system,
+                            isDark: isDark,
+                            onTap: () => adminThemeMode.value = ThemeMode.system,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xff14171d) : const Color(0xfff9fafb),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: border),
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: const Color(0xfffef3c7),
+                        child: const Text(
+                          'AD',
+                          style: TextStyle(
+                            color: Color(0xffb45309),
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Administrator',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                                color: titleColor,
+                              ),
+                            ),
+                            Text(
+                              emailDisplay,
+                              style: TextStyle(fontSize: 11, color: mutedColor),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton.icon(
+                    onPressed: () => Navigator.of(context).pushReplacement(
+                      MaterialPageRoute(builder: (_) => const AdminLoginPage()),
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.redAccent,
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: const Icon(Icons.logout_rounded, size: 18),
+                    label: const Text(
+                      'Keluar Sesi',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ],
@@ -673,445 +963,460 @@ class _AdminDashboardState extends State<AdminDashboard> {
           ),
         ],
       ),
-      actions: [
-        IconButton(
-          onPressed: () async {
-            try {
-              await syncGoogle();
-            } catch (e) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
-              }
-            }
-          },
-          icon: const Icon(Icons.sync),
-          tooltip: 'Sinkron Google API',
-        ),
-        IconButton(
-          onPressed: () => manageLookupValues(
-            table: 'categories',
-            title: 'kategori',
-            values: categories,
+    );
+  }
+
+  Widget _themeChoiceChip({
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          decoration: BoxDecoration(
+            color: selected
+                ? (isDark ? const Color(0xff2c3340) : Colors.white)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            border: selected
+                ? Border.all(color: const Color(0xffe09f1f), width: 1.2)
+                : null,
           ),
-          icon: const Icon(Icons.category_outlined),
-          tooltip: 'Kelola Kategori',
-        ),
-        IconButton(
-          onPressed: () => manageLookupValues(
-            table: 'preferences',
-            title: 'preferensi/fasilitas',
-            values: preferences,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 13,
+                color: selected
+                    ? const Color(0xffd99b25)
+                    : (isDark ? const Color(0xff9ca3af) : const Color(0xff6b7280)),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected
+                      ? (isDark ? Colors.white : const Color(0xff1f2937))
+                      : (isDark ? const Color(0xff9ca3af) : const Color(0xff6b7280)),
+                ),
+              ),
+            ],
           ),
-          icon: const Icon(Icons.tune),
-          tooltip: 'Preferensi & Fasilitas',
         ),
-        IconButton(
-          onPressed: showStats,
-          icon: const Icon(Icons.analytics_outlined),
-          tooltip: 'Statistik',
-        ),
-        IconButton(
-          onPressed: loadPlaces,
-          icon: const Icon(Icons.refresh),
-          tooltip: 'Muat Ulang Data',
-        ),
-        const SizedBox(width: 4),
-        TextButton.icon(
-          onPressed: () => Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const AdminLoginPage()),
-          ),
-          icon: const Icon(Icons.logout_rounded, size: 18, color: Colors.redAccent),
-          label: const Text('Keluar', style: TextStyle(color: Colors.redAccent)),
-        ),
-        const SizedBox(width: 16),
-      ],
-      bottom: const PreferredSize(
-        preferredSize: Size.fromHeight(1),
-        child: Divider(height: 1, color: Color(0xffe5e7eb)),
       ),
-    ),
-    body: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-      child: loading
-          ? const Center(child: CircularProgressIndicator())
-          : error != null
-          ? Center(child: Text(error!))
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scaffoldBg = isDark ? const Color(0xff14171d) : const Color(0xfffaf8f4);
+    final cardBg = isDark ? const Color(0xff1b1f27) : Colors.white;
+    final borderColor = isDark ? const Color(0xff2c3340) : const Color(0xffe5e7eb);
+    final textPrimary = isDark ? Colors.white : const Color(0xff1f2937);
+    final textMuted = isDark ? const Color(0xff9ca3af) : const Color(0xff6b7280);
+
+    return Scaffold(
+      backgroundColor: scaffoldBg,
+      body: Row(
+        children: [
+          _buildSidebar(context, isDark),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+              child: loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : error != null
+                  ? Center(child: Text(error!))
+                  : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Katalog Tempat Cafe',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xff1f2937),
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Katalog Tempat Cafe',
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                    color: textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Menampilkan ${filteredPlaces.length} dari ${places.length} data cafe & coffee shop di Purwokerto',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            FilledButton.icon(
+                              onPressed: () async {
+                                final newPlace = await showAddPlaceDialog(
+                                  context,
+                                  token: widget.token,
+                                  categories: categories,
+                                  preferences: preferences,
+                                );
+                                if (newPlace != null) {
+                                  try {
+                                    await addPlace(newPlace);
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Cafe baru berhasil ditambahkan ke Supabase!'),
+                                        ),
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('$e'),
+                                          backgroundColor: Colors.redAccent,
+                                        ),
+                                      );
+                                    }
+                                  }
+                                }
+                              },
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xffd99b25),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: const Icon(Icons.add),
+                              label: const Text(
+                                'Tambah Tempat Baru (WADM-3)',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Menampilkan ${filteredPlaces.length} dari ${places.length} data cafe & coffee shop di Purwokerto',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Color(0xff6b7280),
-                          ),
+                        const SizedBox(height: 18),
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: TextField(
+                                controller: searchController,
+                                decoration: InputDecoration(
+                                  filled: true,
+                                  fillColor: cardBg,
+                                  hintText: 'Cari tempat berdasarkan nama, kategori, atau alamat (WADM-2)...',
+                                  prefixIcon: const Icon(Icons.search, color: Color(0xffd99b25)),
+                                  suffixIcon: searchController.text.isNotEmpty
+                                      ? IconButton(
+                                          icon: const Icon(Icons.clear),
+                                          onPressed: () => setState(() => searchController.clear()),
+                                        )
+                                      : null,
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: BorderSide(color: borderColor),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: const BorderSide(color: Color(0xffd99b25), width: 1.5),
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                ),
+                                onChanged: (_) => setState(() {}),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              flex: 2,
+                              child: DropdownButtonFormField<String>(
+                                initialValue: selectedZone,
+                                decoration: InputDecoration(
+                                  filled: true,
+                                  fillColor: cardBg,
+                                  labelText: 'Filter 7 Zona Wilayah (WADM-2)',
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: BorderSide(color: borderColor),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: const BorderSide(color: Color(0xffd99b25), width: 1.5),
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                ),
+                                items: zones
+                                    .map((z) => DropdownMenuItem(value: z, child: Text(z, overflow: TextOverflow.ellipsis)))
+                                    .toList(),
+                                onChanged: (val) => setState(() => selectedZone = val ?? 'Semua Wilayah'),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        Expanded(
+                          child: filteredPlaces.isEmpty
+                              ? const Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.all(32),
+                                    child: Text(
+                                      'Tidak ada cafe yang sesuai dengan pencarian atau filter zona.',
+                                      style: TextStyle(color: Colors.grey),
+                                    ),
+                                  ),
+                                )
+                              : ListView.separated(
+                                  itemCount: filteredPlaces.length,
+                                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                                  itemBuilder: (_, index) {
+                                    final place = filteredPlaces[index];
+                                    final imgUrl = '${place['image_url'] ?? ''}'.trim();
+                                    final menuCount = ((place['menu_highlights'] as List<dynamic>?) ?? const []).length;
+                                    return Container(
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: cardBg,
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(color: borderColor),
+                                        boxShadow: const [
+                                          BoxShadow(
+                                            color: Color(0x0a000000),
+                                            blurRadius: 8,
+                                            offset: Offset(0, 2),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          ClipRRect(
+                                            borderRadius: BorderRadius.circular(12),
+                                            child: imgUrl.isNotEmpty
+                                                ? Image.network(
+                                                    imgUrl,
+                                                    width: 84,
+                                                    height: 68,
+                                                    fit: BoxFit.cover,
+                                                    errorBuilder: (_, _, _) => Container(
+                                                      width: 84,
+                                                      height: 68,
+                                                      color: isDark ? const Color(0xff2c3340) : const Color(0xfff3f4f6),
+                                                      child: const Icon(Icons.local_cafe_rounded, color: Color(0xffd99b25)),
+                                                    ),
+                                                  )
+                                                : Container(
+                                                    width: 84,
+                                                    height: 68,
+                                                    color: isDark ? const Color(0xff2c3340) : const Color(0xfff3f4f6),
+                                                    child: const Icon(Icons.local_cafe_rounded, color: Color(0xffd99b25)),
+                                                  ),
+                                          ),
+                                          const SizedBox(width: 16),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    Flexible(
+                                                      child: Text(
+                                                        '${place['name'] ?? '-'}',
+                                                        style: TextStyle(
+                                                          fontWeight: FontWeight.w800,
+                                                          fontSize: 15,
+                                                          color: textPrimary,
+                                                        ),
+                                                        overflow: TextOverflow.ellipsis,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                      decoration: BoxDecoration(
+                                                        color: const Color(0xfffef3c7),
+                                                        borderRadius: BorderRadius.circular(6),
+                                                      ),
+                                                      child: Text(
+                                                        '${place['category'] ?? 'Cafe'}',
+                                                        style: const TextStyle(
+                                                          fontSize: 11,
+                                                          fontWeight: FontWeight.w700,
+                                                          color: Color(0xffb45309),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                      decoration: BoxDecoration(
+                                                        color: const Color(0xffe0f2fe),
+                                                        borderRadius: BorderRadius.circular(6),
+                                                      ),
+                                                      child: Text(
+                                                        '${place['city'] ?? 'Purwokerto'}',
+                                                        style: const TextStyle(
+                                                          fontSize: 11,
+                                                          fontWeight: FontWeight.w600,
+                                                          color: Color(0xff0369a1),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Row(
+                                                  children: [
+                                                    Icon(Icons.location_on_outlined, size: 14, color: textMuted),
+                                                    const SizedBox(width: 4),
+                                                    Expanded(
+                                                      child: Text(
+                                                        '${place['address'] ?? '-'}',
+                                                        style: TextStyle(fontSize: 12, color: textMuted),
+                                                        overflow: TextOverflow.ellipsis,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 6),
+                                                Wrap(
+                                                  spacing: 14,
+                                                  runSpacing: 4,
+                                                  children: [
+                                                    Text(
+                                                      'Rp ${place['min_price'] ?? 0} - Rp ${place['max_price'] ?? 0}',
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: Color(0xff059669),
+                                                      ),
+                                                    ),
+                                                    Text(
+                                                      '★ ${place['rating'] ?? '-'}',
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: Color(0xffd97706),
+                                                      ),
+                                                    ),
+                                                    Text(
+                                                      '🕒 ${place['open_hours'] ?? '-'}',
+                                                      style: TextStyle(fontSize: 12, color: textMuted),
+                                                    ),
+                                                    Text(
+                                                      '🍴 $menuCount Menu',
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: Color(0xffb45309),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              OutlinedButton.icon(
+                                                onPressed: () async {
+                                                  final updatedMenu = await showMenuEditor(context, place);
+                                                  if (updatedMenu == null) return;
+                                                  try {
+                                                    await savePlace({
+                                                      ...place,
+                                                      'menu_highlights': updatedMenu,
+                                                    });
+                                                    if (context.mounted) {
+                                                      ScaffoldMessenger.of(context).showSnackBar(
+                                                        const SnackBar(
+                                                          content: Text('Menu berhasil diperbarui & disinkronkan!'),
+                                                        ),
+                                                      );
+                                                    }
+                                                  } catch (e) {
+                                                    if (context.mounted) {
+                                                      ScaffoldMessenger.of(context).showSnackBar(
+                                                        SnackBar(content: Text('$e')),
+                                                      );
+                                                    }
+                                                  }
+                                                },
+                                                style: OutlinedButton.styleFrom(
+                                                  foregroundColor: const Color(0xffb45309),
+                                                  side: const BorderSide(color: Color(0xfffde68a)),
+                                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                                ),
+                                                icon: const Icon(Icons.restaurant_menu_rounded, size: 16),
+                                                label: const Text('Menu'),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              OutlinedButton.icon(
+                                                onPressed: () async {
+                                                  final edited = await showPlaceEditor(
+                                                    context,
+                                                    place,
+                                                    token: widget.token,
+                                                    categories: categories,
+                                                    preferences: preferences,
+                                                  );
+                                                  if (edited == null) return;
+                                                  try {
+                                                    await savePlace(edited);
+                                                  } catch (e) {
+                                                    if (context.mounted) {
+                                                      ScaffoldMessenger.of(context).showSnackBar(
+                                                        SnackBar(content: Text('$e')),
+                                                      );
+                                                    }
+                                                  }
+                                                },
+                                                style: OutlinedButton.styleFrom(
+                                                  foregroundColor: textPrimary,
+                                                  backgroundColor: isDark ? const Color(0xff232833) : const Color(0xfffffbf0),
+                                                  side: const BorderSide(color: Color(0xfffcd34d)),
+                                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                                ),
+                                                icon: const Icon(Icons.edit_outlined, size: 16),
+                                                label: const Text('Edit'),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              IconButton(
+                                                icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                                                tooltip: 'Hapus Tempat (WADM-5)',
+                                                onPressed: () => deletePlace(place),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
                         ),
                       ],
                     ),
-                    FilledButton.icon(
-                      onPressed: () async {
-                        final newPlace = await showAddPlaceDialog(
-                          context,
-                          token: widget.token,
-                          categories: categories,
-                          preferences: preferences,
-                        );
-                        if (newPlace != null) {
-                          try {
-                            await addPlace(newPlace);
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Cafe baru berhasil ditambahkan ke Supabase!'),
-                                ),
-                              );
-                            }
-                          } catch (e) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('$e'),
-                                  backgroundColor: Colors.redAccent,
-                                ),
-                              );
-                            }
-                          }
-                        }
-                      },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xffd99b25),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      icon: const Icon(Icons.add),
-                      label: const Text(
-                        'Tambah Tempat Baru (WADM-3)',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: TextField(
-                        controller: searchController,
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: Colors.white,
-                          hintText: 'Cari tempat berdasarkan nama, kategori, atau alamat (WADM-2)...',
-                          prefixIcon: const Icon(Icons.search, color: Color(0xffd99b25)),
-                          suffixIcon: searchController.text.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.clear),
-                                  onPressed: () => setState(() => searchController.clear()),
-                                )
-                              : null,
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xffe5e7eb)),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xffd99b25), width: 1.5),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        ),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      flex: 2,
-                      child: DropdownButtonFormField<String>(
-                        initialValue: selectedZone,
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: Colors.white,
-                          labelText: 'Filter 7 Zona Wilayah (WADM-2)',
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xffe5e7eb)),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xffd99b25), width: 1.5),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        ),
-                        items: zones
-                            .map((z) => DropdownMenuItem(value: z, child: Text(z, overflow: TextOverflow.ellipsis)))
-                            .toList(),
-                        onChanged: (val) => setState(() => selectedZone = val ?? 'Semua Wilayah'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Expanded(
-                  child: filteredPlaces.isEmpty
-                      ? const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(32),
-                            child: Text(
-                              'Tidak ada cafe yang sesuai dengan pencarian atau filter zona.',
-                              style: TextStyle(color: Colors.grey),
-                            ),
-                          ),
-                        )
-                      : ListView.separated(
-                          itemCount: filteredPlaces.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 12),
-                          itemBuilder: (_, index) {
-                            final place = filteredPlaces[index];
-                            final imgUrl = '${place['image_url'] ?? ''}'.trim();
-                            final menuCount = ((place['menu_highlights'] as List<dynamic>?) ?? const []).length;
-                            return Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: const Color(0xffe5e7eb)),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x0a000000),
-                                    blurRadius: 8,
-                                    offset: Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                children: [
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: imgUrl.isNotEmpty
-                                        ? Image.network(
-                                            imgUrl,
-                                            width: 84,
-                                            height: 68,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (_, _, _) => Container(
-                                              width: 84,
-                                              height: 68,
-                                              color: const Color(0xfff3f4f6),
-                                              child: const Icon(Icons.local_cafe_rounded, color: Color(0xffd99b25)),
-                                            ),
-                                          )
-                                        : Container(
-                                            width: 84,
-                                            height: 68,
-                                            color: const Color(0xfff3f4f6),
-                                            child: const Icon(Icons.local_cafe_rounded, color: Color(0xffd99b25)),
-                                          ),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Flexible(
-                                              child: Text(
-                                                '${place['name'] ?? '-'}',
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w800,
-                                                  fontSize: 15,
-                                                  color: Color(0xff1f2937),
-                                                ),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xfffef3c7),
-                                                borderRadius: BorderRadius.circular(6),
-                                              ),
-                                              child: Text(
-                                                '${place['category'] ?? 'Cafe'}',
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: Color(0xffb45309),
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xffe0f2fe),
-                                                borderRadius: BorderRadius.circular(6),
-                                              ),
-                                              child: Text(
-                                                '${place['city'] ?? 'Purwokerto'}',
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: Color(0xff0369a1),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Row(
-                                          children: [
-                                            const Icon(Icons.location_on_outlined, size: 14, color: Color(0xff6b7280)),
-                                            const SizedBox(width: 4),
-                                            Expanded(
-                                              child: Text(
-                                                '${place['address'] ?? '-'}',
-                                                style: const TextStyle(fontSize: 12, color: Color(0xff6b7280)),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Wrap(
-                                          spacing: 14,
-                                          runSpacing: 4,
-                                          children: [
-                                            Text(
-                                              'Rp ${place['min_price'] ?? 0} - Rp ${place['max_price'] ?? 0}',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w700,
-                                                color: Color(0xff059669),
-                                              ),
-                                            ),
-                                            Text(
-                                              '★ ${place['rating'] ?? '-'}',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w700,
-                                                color: Color(0xffd97706),
-                                              ),
-                                            ),
-                                            Text(
-                                              '🕒 ${place['open_hours'] ?? '-'}',
-                                              style: const TextStyle(fontSize: 12, color: Color(0xff6b7280)),
-                                            ),
-                                            Text(
-                                              '🍴 $menuCount Menu',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w700,
-                                                color: Color(0xffb45309),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      OutlinedButton.icon(
-                                        onPressed: () async {
-                                          final updatedMenu = await showMenuEditor(context, place);
-                                          if (updatedMenu == null) return;
-                                          try {
-                                            await savePlace({
-                                              ...place,
-                                              'menu_highlights': updatedMenu,
-                                            });
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context).showSnackBar(
-                                                const SnackBar(
-                                                  content: Text('Menu berhasil diperbarui & disinkronkan!'),
-                                                ),
-                                              );
-                                            }
-                                          } catch (e) {
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context).showSnackBar(
-                                                SnackBar(content: Text('$e')),
-                                              );
-                                            }
-                                          }
-                                        },
-                                        style: OutlinedButton.styleFrom(
-                                          foregroundColor: const Color(0xffb45309),
-                                          side: const BorderSide(color: Color(0xfffde68a)),
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                        ),
-                                        icon: const Icon(Icons.restaurant_menu_rounded, size: 16),
-                                        label: const Text('Menu'),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      OutlinedButton.icon(
-                                        onPressed: () async {
-                                          final edited = await showPlaceEditor(
-                                            context,
-                                            place,
-                                            token: widget.token,
-                                            categories: categories,
-                                            preferences: preferences,
-                                          );
-                                          if (edited == null) return;
-                                          try {
-                                            await savePlace(edited);
-                                          } catch (e) {
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context).showSnackBar(
-                                                SnackBar(content: Text('$e')),
-                                              );
-                                            }
-                                          }
-                                        },
-                                        style: OutlinedButton.styleFrom(
-                                          foregroundColor: const Color(0xff1f2937),
-                                          backgroundColor: const Color(0xfffffbf0),
-                                          side: const BorderSide(color: Color(0xfffcd34d)),
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                        ),
-                                        icon: const Icon(Icons.edit_outlined, size: 16),
-                                        label: const Text('Edit'),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      IconButton(
-                                        icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                                        tooltip: 'Hapus Tempat (WADM-5)',
-                                        onPressed: () => deletePlace(place),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ],
             ),
-    ),
-  );
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 Future<String?> pickAndUploadPlaceImage(String token) async {
