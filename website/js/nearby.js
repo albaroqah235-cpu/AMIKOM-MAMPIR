@@ -822,7 +822,7 @@ window.NearbyController = {
         <div class="nearby-hero-top">
           <div class="nearby-badge-pill">
             <span class="live-dot-pulse"></span>
-            <span>FITUR NEARBY GOJEK-STYLE (LIVE GPS)</span>
+            <span>FITUR TERDEKAT (LIVE GPS)</span>
           </div>
           <button class="btn-pill-exit" onclick="window.NearbyController.deactivate()">
             ✕ Kembali ke Beranda

@@ -61,7 +61,7 @@
         </a>
         <a class="nav-item" data-view="nearby" id="nav-nearby-btn" onclick="window.NearbyController.activate()">
           <span class="icon">📍</span>
-          <span>Near Me (Terdekat)</span>
+          <span>Terdekat</span>
         </a>
         <a class="nav-item" data-view="favorit">
           <span class="icon">❤️</span>
@@ -114,10 +114,10 @@
         </div>
 
         <div class="header-right">
-          <!-- Near Me CTA Button (Req Client Nearby) -->
+          <!-- Terdekat CTA Button -->
           <button class="btn-nearby-cta" id="btn-top-nearby" onclick="window.App.toggleNearMe()" title="Cari cafe & coffee shop terdekat dari lokasi Anda">
             <span>📍</span>
-            <span>Lokasi Terdekat</span>
+            <span>Terdekat</span>
           </button>
 
           <!-- Filter Budget Button (Dynamic Active State & Reset) -->
@@ -279,7 +279,7 @@
   </div>
 
   <!-- Modal Auth (Masuk / Daftar / Tamu) -->
-  <div class="modal-backdrop" id="modal-auth">
+  <div class="modal-backdrop" id="modal-auth" style="z-index: 2500;">
     <div class="modal-card" style="max-width: 440px;">
       <div class="modal-header">
         <div style="display: flex; gap: 8px;">
@@ -366,14 +366,14 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
   <!-- MAMPIR Web Scripts -->
-  <script src="js/i18n.js?v=8.0"></script>
-  <script src="js/config.js?v=8.0"></script>
-  <script src="js/data.js?v=8.0"></script>
-  <script src="js/storage.js?v=8.0"></script>
-  <script src="js/auth.js?v=8.0"></script>
-  <script src="js/recommendation.js?v=8.0"></script>
-  <script src="js/map.js?v=8.0"></script>
-  <script src="js/nearby.js?v=8.0"></script>
-  <script src="js/app.js?v=8.0"></script>
+  <script src="js/i18n.js?v=9.0"></script>
+  <script src="js/config.js?v=9.0"></script>
+  <script src="js/data.js?v=9.0"></script>
+  <script src="js/storage.js?v=9.0"></script>
+  <script src="js/auth.js?v=9.0"></script>
+  <script src="js/recommendation.js?v=9.0"></script>
+  <script src="js/map.js?v=9.0"></script>
+  <script src="js/nearby.js?v=9.0"></script>
+  <script src="js/app.js?v=9.0"></script>
 </body>
 </html>

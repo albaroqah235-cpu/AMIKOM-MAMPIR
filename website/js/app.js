@@ -409,7 +409,7 @@ window.App = {
               </div>
             </div>
             <button class="btn-nearby-cta-action">
-              <span>Buka Near Me</span>
+              <span>Buka Terdekat</span>
               <span>🛵 ➔</span>
             </button>
           </div>
@@ -878,6 +878,8 @@ window.App = {
 
     // Ulasan Pengunjung (Req 2)
     const reviews = StorageService.getPlaceReviews(place.id);
+    const session = StorageService.getUserSession();
+    const isLoggedInUser = !!(session && session.isLoggedIn && !session.isGuest);
 
     // Format WhatsApp Pemilik
     const rawOwnerPhone = (place.owner_phone || '').toString().trim();
@@ -887,7 +889,7 @@ window.App = {
     } else if (waDigits.startsWith('8')) {
       waDigits = '62' + waDigits;
     }
-    const waText = encodeURIComponent(`Halo, saya ingin bertanya mengenai ${place.name} dari aplikasi MAMPIR.`);
+    const waText = encodeURIComponent(`Halo Admin MAMPIR, saya ingin bertanya mengenai ${place.name}.`);
     const waUrl = waDigits ? `https://wa.me/${waDigits}?text=${waText}` : '';
 
     body.innerHTML = `
@@ -925,7 +927,7 @@ window.App = {
         <div style="margin-bottom: 18px;">
           <a href="${waUrl}" target="_blank" rel="noopener noreferrer"
              style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 18px; border-radius: 12px; background: linear-gradient(135deg, #25D366, #128C7E); color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; box-shadow: 0 4px 12px rgba(37, 211, 102, 0.28);">
-            💬 Hubungi Pemilik (WhatsApp)
+            💬 Hubungi Admin (WhatsApp)
           </a>
         </div>
       ` : ''}
@@ -1016,6 +1018,7 @@ window.App = {
       <div class="reviews-container">
         <h4 style="font-size: 15px; font-weight: 800; margin-bottom: 12px;">${window.t('reviews_title', '⭐ Ulasan & Penilaian Pengunjung')}</h4>
         
+        ${isLoggedInUser ? `
         <div class="review-form-box">
           <h5 style="font-size: 13px; font-weight: 700; margin-bottom: 4px;">${window.t('add_review_title', 'Tulis Ulasan Anda')}</h5>
           <div class="stars-selector" id="detail-star-selector">
@@ -1025,12 +1028,24 @@ window.App = {
             <span class="star-rate active" data-val="4" onclick="window.App.setReviewStar(4)">★</span>
             <span class="star-rate active" data-val="5" onclick="window.App.setReviewStar(5)">★</span>
           </div>
-          <input type="text" id="review-input-name" class="form-control" style="margin-bottom: 8px;" placeholder="${window.t('review_name_ph', 'Nama Anda...')}" value="${StorageService.getUserSession().name}" />
+          <input type="text" id="review-input-name" class="form-control" style="margin-bottom: 8px;" placeholder="${window.t('review_name_ph', 'Nama Anda...')}" value="${session.name}" />
           <textarea id="review-input-comment" class="form-control" rows="2" style="margin-bottom: 8px;" placeholder="${window.t('review_comment_ph', 'Bagaimana pengalaman Anda di kafe ini?')}"></textarea>
           <button class="btn-primary" style="padding: 7px 16px; font-size: 12px;" onclick="window.App.submitReview('${place.id}')">
             ${window.t('btn_submit_review', 'Kirim Ulasan')}
           </button>
         </div>
+        ` : `
+        <div class="review-form-box" style="text-align: center; padding: 18px 16px; border: 1px dashed var(--accent-gold); background: rgba(245, 158, 11, 0.06); border-radius: 12px; margin-bottom: 14px;">
+          <div style="font-size: 22px; margin-bottom: 6px;">🔒</div>
+          <h5 style="font-size: 14px; font-weight: 800; margin-bottom: 4px;">Login untuk Menambah Ulasan</h5>
+          <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">
+            Masuk dengan akun MAMPIR Anda terlebih dahulu untuk menulis rating dan ulasan cafe ini.
+          </p>
+          <button type="button" class="btn-primary" style="padding: 9px 18px; font-size: 13px; border-radius: 10px;" onclick="window.App.requireLoginForReview('${place.id}')">
+            🔑 Masuk / Daftar untuk Mengulas
+          </button>
+        </div>
+        `}
 
         <div class="reviews-list" id="detail-reviews-list">
           ${reviews.map(r => `
@@ -1200,8 +1215,22 @@ window.App = {
     }
   },
 
+  requireLoginForReview(placeId) {
+    this.pendingReviewPlaceId = placeId;
+    this.switchAuthTab('login');
+    this.showAuthAlert('🔒 Silakan masuk atau daftar akun terlebih dahulu untuk menambahkan ulasan.', 'info');
+    this.openAuthModal(false);
+  },
+
   async submitReview(placeId) {
-    const author = (document.getElementById('review-input-name')?.value || '').trim() || 'Pengunjung MAMPIR';
+    const session = StorageService.getUserSession();
+    if (!session || !session.isLoggedIn || session.isGuest) {
+      this.showToast('Silakan login terlebih dahulu untuk menambahkan ulasan!');
+      this.requireLoginForReview(placeId);
+      return;
+    }
+
+    const author = (document.getElementById('review-input-name')?.value || '').trim() || session.name || 'Pengunjung MAMPIR';
     const comment = (document.getElementById('review-input-comment')?.value || '').trim();
     const rating = this.currentReviewRating || 5;
 
@@ -1387,12 +1416,17 @@ window.App = {
     const modal = document.getElementById('modal-auth');
     if (profileBtn && modal) {
       profileBtn.addEventListener('click', () => {
-        modal.classList.add('active');
+        this.openAuthModal(true);
       });
     }
   },
 
-  openAuthModal() {
+  openAuthModal(clearPending = true) {
+    if (clearPending) {
+      this.pendingReviewPlaceId = null;
+      const alertBox = document.getElementById('auth-alert-box');
+      if (alertBox) alertBox.style.display = 'none';
+    }
     const m = document.getElementById('modal-auth');
     if (m) m.classList.add('active');
   },
@@ -1427,6 +1461,10 @@ window.App = {
       box.style.background = 'rgba(16, 185, 129, 0.15)';
       box.style.border = '1px solid #10B981';
       box.style.color = '#10B981';
+    } else if (type === 'info') {
+      box.style.background = 'rgba(245, 158, 11, 0.14)';
+      box.style.border = '1px solid #F59E0B';
+      box.style.color = '#F59E0B';
     } else {
       box.style.background = 'rgba(239, 68, 68, 0.15)';
       box.style.border = '1px solid #EF4444';
@@ -1457,6 +1495,11 @@ window.App = {
       this.updateUserProfileUI();
       this.showToast(`Selamat datang, ${res.name}! ✨`);
       this.render();
+      if (this.pendingReviewPlaceId) {
+        const targetId = this.pendingReviewPlaceId;
+        this.pendingReviewPlaceId = null;
+        this.openPlaceDetail(targetId);
+      }
     } else {
       this.showAuthAlert(res.message, 'error');
     }
@@ -1496,6 +1539,7 @@ window.App = {
   },
 
   handleGuestLogin() {
+    this.pendingReviewPlaceId = null;
     AuthService.signInAsGuest(this.selectedRegion);
     this.closeModal('modal-auth');
     this.updateUserProfileUI();
