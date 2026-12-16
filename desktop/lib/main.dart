@@ -9,12 +9,12 @@ import 'package:http/http.dart' as http;
 
 const supabaseUrl = String.fromEnvironment(
   'SUPABASE_URL',
-  defaultValue: 'https://oztqhofaadjldjrowrgy.supabase.co',
+  defaultValue: 'https://vdqdithxujxvzyybjtpn.supabase.co',
 );
 const supabaseAnonKey = String.fromEnvironment(
   'SUPABASE_ANON_KEY',
   defaultValue:
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im96dHFob2ZhYWRqbGRqcm93cmd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NzM4MzEsImV4cCI6MjExMDU0OTgzMX0.Do3ET862Lik6anMGmazYswh_8hBCX6Iz_80jqWuI4-U',
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZkcWRpdGh4dWp4dnp5eWJqdHBuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMyMzA2NTIsImV4cCI6MjEwODgwNjY1Mn0.7zE0gLxh0a2DNzdVcRfTj3EZDaqXWZ09kL5gcXTETXY',
 );
 
 final ValueNotifier<ThemeMode> adminThemeMode = ValueNotifier(ThemeMode.light);
@@ -642,11 +642,21 @@ class _AdminDashboardState extends State<AdminDashboard> {
       'longitude': place['longitude'],
       'menu_highlights': place['menu_highlights'],
     };
-    final response = await http.patch(
+    var payload = <String, dynamic>{...place, 'override_fields': editableFields};
+    var response = await http.patch(
       Uri.parse('$supabaseUrl/rest/v1/places?id=eq.${place['id']}'),
       headers: headers,
-      body: jsonEncode({...place, 'override_fields': editableFields}),
+      body: jsonEncode(payload),
     );
+    if ((response.statusCode < 200 || response.statusCode >= 300) &&
+        response.body.contains('owner_phone')) {
+      payload = Map<String, dynamic>.from(payload)..remove('owner_phone');
+      response = await http.patch(
+        Uri.parse('$supabaseUrl/rest/v1/places?id=eq.${place['id']}'),
+        headers: headers,
+        body: jsonEncode(payload),
+      );
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('Gagal menyimpan perubahan.');
     }
@@ -789,11 +799,21 @@ class _AdminDashboardState extends State<AdminDashboard> {
   }
 
   Future<void> addPlace(Map<String, dynamic> place) async {
-    final response = await http.post(
+    var payload = Map<String, dynamic>.from(place);
+    var response = await http.post(
       Uri.parse('$supabaseUrl/rest/v1/places'),
       headers: headers,
-      body: jsonEncode(place),
+      body: jsonEncode(payload),
     );
+    if ((response.statusCode < 200 || response.statusCode >= 300) &&
+        response.body.contains('owner_phone')) {
+      payload.remove('owner_phone');
+      response = await http.post(
+        Uri.parse('$supabaseUrl/rest/v1/places'),
+        headers: headers,
+        body: jsonEncode(payload),
+      );
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('Gagal menambahkan tempat (${response.statusCode}): ${response.body}');
     }

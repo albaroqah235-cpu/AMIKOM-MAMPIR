@@ -17,7 +17,7 @@ void main() {
     test('ApiConfig is fully configured with Supabase and Google API Keys', () {
       expect(ApiConfig.isConfigured, isTrue);
       expect(ApiConfig.isGoogleConfigured, isTrue);
-      expect(ApiConfig.supabaseUrl, contains('oztqhofaadjldjrowrgy.supabase.co'));
+      expect(ApiConfig.supabaseUrl, contains('vdqdithxujxvzyybjtpn.supabase.co'));
       expect(ApiConfig.googlePlacesApiKey, isNotEmpty);
       expect(ApiConfig.googleRoutesApiKey, isNotEmpty);
     });

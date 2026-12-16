@@ -86,7 +86,7 @@ namespace MampirAdmin
                     string appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                     string targetDir = Path.Combine(appData, "MampirAdmin", "web");
                     string versionFile = Path.Combine(appData, "MampirAdmin", ".version");
-                    string expectedVersion = "1.0.9_" + resStream.Length.ToString();
+                    string expectedVersion = "1.0.10_" + resStream.Length.ToString();
 
                     if (Directory.Exists(targetDir) && File.Exists(versionFile))
                     {

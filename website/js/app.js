@@ -1247,9 +1247,14 @@ window.App = {
 
     try {
       if (typeof AppConfig !== 'undefined' && AppConfig.supabaseUrl) {
-        await fetch(`${AppConfig.supabaseUrl}/rest/v1/place_reviews`, {
+        const token = StorageService.getAuthToken();
+        const hdrs = {
+          ...AppConfig.headers,
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        };
+        let revRes = await fetch(`${AppConfig.supabaseUrl}/rest/v1/place_reviews`, {
           method: 'POST',
-          headers: AppConfig.headers,
+          headers: hdrs,
           body: JSON.stringify({
             place_id: placeId,
             rating: rating,
@@ -1257,6 +1262,17 @@ window.App = {
             author_name: author
           })
         });
+        if (!revRes.ok && revRes.status === 400) {
+          await fetch(`${AppConfig.supabaseUrl}/rest/v1/place_reviews`, {
+            method: 'POST',
+            headers: hdrs,
+            body: JSON.stringify({
+              place_id: placeId,
+              rating: rating,
+              body: `${author}: ${comment}`
+            })
+          });
+        }
       }
     } catch (e) {
       console.warn('Gagal kirim ulasan ke Supabase:', e);
