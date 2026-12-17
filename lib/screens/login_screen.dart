@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -43,6 +44,8 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _isLoading = false;
+  Timer? _registerCooldownTimer;
+  int _registerCooldownSeconds = 0;
 
   @override
   void initState() {
@@ -97,6 +100,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _registerCooldownTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _emailController.dispose();
     _passwordController.dispose();
@@ -135,48 +139,80 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     return false;
   }
 
+  void _startRegisterCooldown([int seconds = 60]) {
+    _registerCooldownTimer?.cancel();
+    final safeSeconds = seconds > 0 ? seconds : 60;
+    setState(() => _registerCooldownSeconds = safeSeconds);
+    _registerCooldownTimer = Timer.periodic(const Duration(seconds: 1), (
+      timer,
+    ) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_registerCooldownSeconds <= 1) {
+        timer.cancel();
+        setState(() => _registerCooldownSeconds = 0);
+      } else {
+        setState(() => _registerCooldownSeconds--);
+      }
+    });
+  }
+
   // ===========================================================
   // 1. MASUK (LOGIN via SUPABASE)
   // ===========================================================
   Future<void> _handleLogin() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
 
-    final email = _emailController.text.trim();
+    final email = _emailController.text.trim().toLowerCase();
     final password = _passwordController.text;
+    if (_emailController.text != email) {
+      _emailController.text = email;
+    }
 
-    final result = await _authService.signIn(email: email, password: password);
+    try {
+      final result = await _authService.signIn(email: email, password: password);
 
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    if (result.success) {
-      final name = result.userName ?? email.split('@').first;
-      await _prefService.login(
-        name: name.isNotEmpty ? name : 'Penjelajah MAMPIR',
-        email: email,
-        isGuest: false,
-      );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Selamat datang, $name! ✨'),
-          backgroundColor: Colors.green.shade700,
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const RegionSelectionScreen()),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result.message ?? 'Email atau kata sandi salah. Silakan periksa kembali.'),
-          backgroundColor: Colors.redAccent,
-          duration: const Duration(seconds: 4),
-        ),
-      );
+
+      if (result.success) {
+        final name = result.userName ?? email.split('@').first;
+        await _prefService.login(
+          name: name.isNotEmpty ? name : 'Penjelajah MAMPIR',
+          email: email,
+          isGuest: false,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Selamat datang, $name! ✨'),
+            backgroundColor: Colors.green.shade700,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const RegionSelectionScreen()),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result.message ??
+                  'Email atau kata sandi salah. Silakan periksa kembali.',
+            ),
+            backgroundColor: Colors.redAccent,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -184,60 +220,124 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   // 2. DAFTAR AKUN BARU (REGISTER via SUPABASE)
   // ===========================================================
   Future<void> _handleRegister() async {
+    if (_isLoading) return;
+    if (_registerCooldownSeconds > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Terlalu banyak percobaan. Tunggu $_registerCooldownSeconds detik atau lanjut sebagai Tamu.',
+          ),
+          backgroundColor: Colors.orange.shade800,
+          action: SnackBarAction(
+            label: 'Lanjut sebagai Tamu',
+            textColor: Colors.white,
+            onPressed: _handleGuestLogin,
+          ),
+        ),
+      );
+      return;
+    }
+
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
 
-    final email = _emailController.text.trim();
+    final email = _emailController.text.trim().toLowerCase();
     final password = _passwordController.text;
     final name = _nameController.text.trim();
+    if (_emailController.text != email) {
+      _emailController.text = email;
+    }
 
-    final result = await _authService.signUp(
-      email: email,
-      password: password,
-      name: name,
-    );
+    try {
+      final result = await _authService.signUp(
+        email: email,
+        password: password,
+        name: name,
+      );
 
-    if (!mounted) return;
-    setState(() => _isLoading = false);
+      if (!mounted) return;
 
-    if (result.success) {
-      if (result.requiresEmailConfirmation) {
-        // Tampilkan dialog instruksi konfirmasi email dan alihkan ke tab Masuk
-        _showEmailConfirmationRequiredDialog(email);
+      if (result.success) {
+        if (result.requiresEmailConfirmation) {
+          // Tampilkan dialog instruksi konfirmasi email dan alihkan ke tab Masuk
+          _showEmailConfirmationRequiredDialog(email);
+          setState(() {
+            _isRegisterMode = false;
+            _emailController.text = email;
+            _passwordController.clear();
+            _confirmPasswordController.clear();
+          });
+        } else {
+          // Session langsung tersedia -> anggap berhasil dan masukkan user
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                result.message ?? 'Akun berhasil dibuat! Selamat datang.',
+              ),
+              backgroundColor: Colors.green.shade700,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+          await _prefService.login(
+            name: (result.userName?.isNotEmpty ?? false)
+                ? result.userName!
+                : (name.isNotEmpty ? name : 'Penjelajah MAMPIR'),
+            email: email,
+            isGuest: false,
+          );
+          if (!mounted) return;
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const RegionSelectionScreen()),
+          );
+        }
+      } else if (result.alreadyRegistered) {
         setState(() {
           _isRegisterMode = false;
-          _emailController.text = email;
+          _emailController.text = result.userEmail ?? email;
           _passwordController.clear();
           _confirmPasswordController.clear();
         });
-      } else {
-        // Jika tidak perlu konfirmasi email, langsung simpan dan lanjutkan
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result.message ?? 'Akun berhasil dibuat! Silakan masuk.'),
-            backgroundColor: Colors.green.shade700,
-            duration: const Duration(seconds: 3),
+            content: Text(
+              result.message ?? 'Email sudah terdaftar, silakan masuk.',
+            ),
+            backgroundColor: Colors.orange.shade800,
+            duration: const Duration(seconds: 4),
           ),
         );
-        await _prefService.login(
-          name: name.isNotEmpty ? name : 'Penjelajah MAMPIR',
-          email: email,
-          isGuest: false,
+      } else if (result.rateLimited) {
+        final waitSec = result.retryAfterSeconds ?? 60;
+        _startRegisterCooldown(waitSec);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result.message ??
+                  'Terlalu banyak percobaan dalam waktu singkat. Tunggu $waitSec detik atau lanjut sebagai Tamu.',
+            ),
+            backgroundColor: Colors.redAccent,
+            duration: const Duration(seconds: 5),
+            action: SnackBarAction(
+              label: 'Lanjut sebagai Tamu',
+              textColor: Colors.white,
+              onPressed: _handleGuestLogin,
+            ),
+          ),
         );
-        if (!mounted) return;
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const RegionSelectionScreen()),
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result.message ?? 'Gagal membuat akun.'),
+            backgroundColor: Colors.redAccent,
+            duration: const Duration(seconds: 4),
+          ),
         );
       }
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result.message ?? 'Gagal membuat akun.'),
-          backgroundColor: Colors.redAccent,
-          duration: const Duration(seconds: 4),
-        ),
-      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -627,8 +727,11 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                           children: [
                             Expanded(
                               child: GestureDetector(
-                                onTap: () =>
-                                    setState(() => _isRegisterMode = false),
+                                onTap: _isLoading
+                                    ? null
+                                    : () => setState(
+                                        () => _isRegisterMode = false,
+                                      ),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 10,
@@ -655,8 +758,9 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                             ),
                             Expanded(
                               child: GestureDetector(
-                                onTap: () =>
-                                    setState(() => _isRegisterMode = true),
+                                onTap: _isLoading
+                                    ? null
+                                    : () => setState(() => _isRegisterMode = true),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 10,
@@ -715,7 +819,9 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                           if (val == null || val.trim().isEmpty) {
                             return 'Email wajib diisi';
                           }
-                          if (!val.contains('@') || !val.contains('.')) {
+                          final trimmed = val.trim();
+                          if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                              .hasMatch(trimmed)) {
                             return 'Format email tidak valid';
                           }
                           return null;
@@ -814,6 +920,47 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                       ],
 
                       // Tombol Masuk / Buat Akun
+                      if (_isRegisterMode && _registerCooldownSeconds > 0) ...[
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.orange.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: Colors.orange.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.timer_outlined,
+                                color: Colors.orangeAccent,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Tunggu $_registerCooldownSeconds detik untuk daftar lagi, atau lanjut sebagai Tamu.',
+                                  style: const TextStyle(
+                                    color: Colors.orangeAccent,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed:
+                                    _isLoading ? null : _handleGuestLogin,
+                                child: const Text('Lanjut sebagai Tamu'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       SizedBox(
                         width: double.infinity,
                         height: 48,
@@ -825,23 +972,41 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                             ),
                             elevation: 4,
                           ),
-                          onPressed: _isLoading
+                          onPressed: (_isLoading ||
+                                  (_isRegisterMode &&
+                                      _registerCooldownSeconds > 0))
                               ? null
                               : (_isRegisterMode
                                     ? _handleRegister
                                     : _handleLogin),
                           child: _isLoading
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                    color: Colors.white,
-                                  ),
+                              ? const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.2,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    SizedBox(width: 10),
+                                    Text(
+                                      'Memproses...',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
                                 )
                               : Text(
                                   _isRegisterMode
-                                      ? 'Buat Akun Sekarang'
+                                      ? (_registerCooldownSeconds > 0
+                                            ? 'Coba lagi dalam $_registerCooldownSeconds detik'
+                                            : 'Buat Akun Sekarang')
                                       : 'Masuk ke MAMPIR',
                                   style: const TextStyle(
                                     color: Colors.white,

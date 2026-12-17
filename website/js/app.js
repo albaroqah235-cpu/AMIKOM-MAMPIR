@@ -19,6 +19,9 @@ window.App = {
   isBudgetFilterActive: false,
   isNearMeActive: false,
   lastUpsell: null,
+  isAuthSubmitting: false,
+  registerCooldownUntil: 0,
+  registerCooldownTimer: null,
 
   toggleNearMe() {
     if (window.NearbyController) {
@@ -1430,7 +1433,8 @@ window.App = {
   bindAuthModal() {
     const profileBtn = document.getElementById('btn-user-profile');
     const modal = document.getElementById('modal-auth');
-    if (profileBtn && modal) {
+    if (profileBtn && modal && profileBtn.dataset.authBound !== '1') {
+      profileBtn.dataset.authBound = '1';
       profileBtn.addEventListener('click', () => {
         this.openAuthModal(true);
       });
@@ -1441,8 +1445,11 @@ window.App = {
     if (clearPending) {
       this.pendingReviewPlaceId = null;
       const alertBox = document.getElementById('auth-alert-box');
-      if (alertBox) alertBox.style.display = 'none';
+      if (alertBox && (!this.registerCooldownUntil || Date.now() >= this.registerCooldownUntil)) {
+        alertBox.style.display = 'none';
+      }
     }
+    this._updateRegisterCooldownUI();
     const m = document.getElementById('modal-auth');
     if (m) m.classList.add('active');
   },
@@ -1469,6 +1476,75 @@ window.App = {
     }
   },
 
+  setAuthSubmitting(isSubmitting) {
+    this.isAuthSubmitting = Boolean(isSubmitting);
+    const loginBtn = document.getElementById('btn-submit-login');
+    const regBtn = document.getElementById('btn-submit-register');
+
+    if (this.isAuthSubmitting) {
+      if (loginBtn) {
+        loginBtn.disabled = true;
+        loginBtn.textContent = 'Memproses...';
+      }
+      if (regBtn) {
+        regBtn.disabled = true;
+        regBtn.textContent = 'Memproses...';
+      }
+    } else {
+      if (loginBtn) {
+        loginBtn.disabled = false;
+        loginBtn.textContent = window.t ? window.t('auth_btn_login', 'Masuk ke Akun') : 'Masuk ke Akun';
+      }
+      this._updateRegisterCooldownUI();
+    }
+  },
+
+  _updateRegisterCooldownUI() {
+    const regBtn = document.getElementById('btn-submit-register');
+    const guestBtn = document.getElementById('btn-auth-guest');
+    const remaining = Math.ceil((this.registerCooldownUntil - Date.now()) / 1000);
+
+    if (remaining > 0) {
+      if (regBtn && !this.isAuthSubmitting) {
+        regBtn.disabled = true;
+        regBtn.textContent = `Coba lagi dalam ${remaining} detik`;
+      }
+      if (guestBtn) {
+        guestBtn.style.borderColor = '#F59E0B';
+        guestBtn.style.color = '#F59E0B';
+        guestBtn.style.fontWeight = '700';
+      }
+    } else {
+      if (this.registerCooldownTimer) {
+        clearInterval(this.registerCooldownTimer);
+        this.registerCooldownTimer = null;
+      }
+      this.registerCooldownUntil = 0;
+      if (regBtn && !this.isAuthSubmitting) {
+        regBtn.disabled = false;
+        regBtn.textContent = window.t ? window.t('auth_btn_register', 'Daftar Akun Baru') : 'Daftar Akun Baru';
+      }
+      if (guestBtn) {
+        guestBtn.style.borderColor = '';
+        guestBtn.style.color = '';
+        guestBtn.style.fontWeight = '';
+      }
+    }
+  },
+
+  startRegisterCooldown(seconds = 60) {
+    const duration = Math.max(1, Number(seconds) || 60);
+    if (this.registerCooldownTimer) {
+      clearInterval(this.registerCooldownTimer);
+      this.registerCooldownTimer = null;
+    }
+    this.registerCooldownUntil = Date.now() + duration * 1000;
+    this._updateRegisterCooldownUI();
+    this.registerCooldownTimer = setInterval(() => {
+      this._updateRegisterCooldownUI();
+    }, 1000);
+  },
+
   showAuthAlert(message, type = 'error') {
     const box = document.getElementById('auth-alert-box');
     if (!box) return;
@@ -1490,67 +1566,141 @@ window.App = {
   },
 
   async handleLogin(email, password) {
-    const btn = document.getElementById('btn-submit-login');
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = 'Memverifikasi...';
+    if (this.isAuthSubmitting) return;
+
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const loginEmailEl = document.getElementById('auth-email');
+    if (loginEmailEl && loginEmailEl.value !== cleanEmail) {
+      loginEmailEl.value = cleanEmail;
     }
 
-    const res = await AuthService.signIn(email, password);
-
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = 'Masuk ke Akun';
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      this.showAuthAlert('Format alamat email tidak valid.', 'error');
+      return;
+    }
+    if (!password) {
+      this.showAuthAlert('Kata sandi wajib diisi.', 'error');
+      return;
     }
 
-    if (res.success) {
-      if (email.toLowerCase().includes('mitra') || email.toLowerCase().includes('admin')) {
-        StorageService.setUserRole('partner', 'pwt-1');
+    this.setAuthSubmitting(true);
+    try {
+      const res = await AuthService.signIn(cleanEmail, password);
+
+      if (res.success) {
+        if (cleanEmail.includes('mitra') || cleanEmail.includes('admin')) {
+          StorageService.setUserRole('partner', 'pwt-1');
+        }
+        this.closeModal('modal-auth');
+        this.updateUserProfileUI();
+        this.showToast(`Selamat datang, ${res.name}! ✨`);
+        this.render();
+        if (this.pendingReviewPlaceId) {
+          const targetId = this.pendingReviewPlaceId;
+          this.pendingReviewPlaceId = null;
+          this.openPlaceDetail(targetId);
+        }
+      } else {
+        this.showAuthAlert(res.message || 'Gagal masuk. Periksa kembali email dan kata sandi Anda.', 'error');
       }
-      this.closeModal('modal-auth');
-      this.updateUserProfileUI();
-      this.showToast(`Selamat datang, ${res.name}! ✨`);
-      this.render();
-      if (this.pendingReviewPlaceId) {
-        const targetId = this.pendingReviewPlaceId;
-        this.pendingReviewPlaceId = null;
-        this.openPlaceDetail(targetId);
-      }
-    } else {
-      this.showAuthAlert(res.message, 'error');
+    } catch (err) {
+      this.showAuthAlert('Terjadi gangguan koneksi saat masuk. Silakan coba lagi.', 'error');
+    } finally {
+      this.setAuthSubmitting(false);
     }
   },
 
   async handleRegister(name, email, password, confirmPassword) {
+    if (this.isAuthSubmitting) return;
+
+    if (this.registerCooldownUntil > Date.now()) {
+      const remaining = Math.ceil((this.registerCooldownUntil - Date.now()) / 1000);
+      this.showAuthAlert(
+        `Terlalu banyak percobaan pendaftaran. Silakan tunggu <strong>${remaining} detik</strong> lagi atau gunakan <strong>Lanjut Jelajah sebagai Tamu</strong>.`,
+        'info'
+      );
+      return;
+    }
+
+    const cleanName = (name || '').trim();
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const regEmailEl = document.getElementById('reg-email');
+    if (regEmailEl && regEmailEl.value !== cleanEmail) {
+      regEmailEl.value = cleanEmail;
+    }
+
+    if (!cleanName) {
+      this.showAuthAlert('Nama lengkap tidak boleh kosong.', 'error');
+      return;
+    }
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      this.showAuthAlert('Format alamat email tidak valid.', 'error');
+      return;
+    }
+    if (!password || password.length < 6) {
+      this.showAuthAlert('Kata sandi harus terdiri dari minimal 6 karakter.', 'error');
+      return;
+    }
     if (password !== confirmPassword) {
       this.showAuthAlert('Konfirmasi kata sandi tidak cocok. Silakan ketik ulang kata sandi.', 'error');
       return;
     }
-    if (password.length < 6) {
-      this.showAuthAlert('Kata sandi harus terdiri dari minimal 6 karakter.', 'error');
-      return;
-    }
 
-    const btn = document.getElementById('btn-submit-register');
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = 'Mendaftarkan...';
-    }
+    this.setAuthSubmitting(true);
+    try {
+      const res = await AuthService.signUp(cleanEmail, password, cleanName);
 
-    const res = await AuthService.signUp(email, password, name);
-
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = 'Daftar Akun Baru';
-    }
-
-    if (res.success) {
-      this.showAuthAlert(
-        `🎉 <strong>Pendaftaran Berhasil!</strong><br/>${res.message}<br/><br/><em>Catatan: Jika Supabase Anda mengaktifkan 'Confirm email', silakan klik tautan verifikasi di email Anda sebelum masuk.</em>`,
-        'success'
-      );
-    } else {
-      this.showAuthAlert(res.message, 'error');
+      if (res.success && res.autoLoggedIn) {
+        if (cleanEmail.includes('mitra') || cleanEmail.includes('admin')) {
+          StorageService.setUserRole('partner', 'pwt-1');
+        }
+        this.closeModal('modal-auth');
+        this.updateUserProfileUI();
+        this.showToast(`Akun berhasil dibuat! Selamat datang, ${res.name}! ✨`);
+        this.render();
+        if (this.pendingReviewPlaceId) {
+          const targetId = this.pendingReviewPlaceId;
+          this.pendingReviewPlaceId = null;
+          this.openPlaceDetail(targetId);
+        }
+      } else if (res.success) {
+        this.switchAuthTab('login');
+        const loginEmailEl = document.getElementById('auth-email');
+        if (loginEmailEl) loginEmailEl.value = cleanEmail;
+        const regPassEl = document.getElementById('reg-password');
+        const regConfirmEl = document.getElementById('reg-confirm');
+        if (regPassEl) regPassEl.value = '';
+        if (regConfirmEl) regConfirmEl.value = '';
+        this.showAuthAlert(
+          `🎉 <strong>Pendaftaran Berhasil!</strong><br/>${res.message}`,
+          'success'
+        );
+      } else if (res.alreadyRegistered) {
+        this.switchAuthTab('login');
+        const loginEmailEl = document.getElementById('auth-email');
+        if (loginEmailEl) loginEmailEl.value = res.email || cleanEmail;
+        const regPassEl = document.getElementById('reg-password');
+        const regConfirmEl = document.getElementById('reg-confirm');
+        if (regPassEl) regPassEl.value = '';
+        if (regConfirmEl) regConfirmEl.value = '';
+        this.showAuthAlert(
+          res.message || 'Email sudah terdaftar, silakan masuk.',
+          'info'
+        );
+      } else if (res.rateLimited) {
+        const waitSec = res.retryAfterSeconds || 60;
+        this.startRegisterCooldown(waitSec);
+        this.showAuthAlert(
+          `⏳ <strong>Terlalu Banyak Percobaan</strong><br/>${res.message}<br/><small>Anda dapat menunggu <strong>${waitSec} detik</strong> atau pilih <strong>Lanjut Jelajah sebagai Tamu</strong> di bawah.</small>`,
+          'error'
+        );
+      } else {
+        this.showAuthAlert(res.message || 'Pendaftaran gagal. Silakan coba lagi.', 'error');
+      }
+    } catch (err) {
+      this.showAuthAlert('Terjadi gangguan koneksi saat mendaftar. Silakan coba lagi.', 'error');
+    } finally {
+      this.setAuthSubmitting(false);
     }
   },
 

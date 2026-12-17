@@ -11,6 +11,10 @@ import '../config/api_config.dart';
 class AuthResult {
   final bool success;
   final bool requiresEmailConfirmation;
+  final bool alreadyRegistered;
+  final bool rateLimited;
+  final int? retryAfterSeconds;
+  final String? errorCode;
   final String? message;
   final String? accessToken;
   final String? userName;
@@ -20,6 +24,10 @@ class AuthResult {
   const AuthResult({
     required this.success,
     this.requiresEmailConfirmation = false,
+    this.alreadyRegistered = false,
+    this.rateLimited = false,
+    this.retryAfterSeconds,
+    this.errorCode,
     this.message,
     this.accessToken,
     this.userName,
@@ -29,16 +37,77 @@ class AuthResult {
 }
 
 class AuthService {
+  static final RegExp _emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+
   final http.Client _client;
 
   AuthService({http.Client? client}) : _client = client ?? http.Client();
 
+  static Map<String, dynamic> _parseJsonBody(String rawBody) {
+    if (rawBody.trim().isEmpty) return <String, dynamic>{};
+    try {
+      final decoded = jsonDecode(rawBody);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (_) {}
+    return <String, dynamic>{};
+  }
+
+  static String? _extractErrorCode(Map<String, dynamic> body) {
+    final code = body['error_code'] ?? body['code'];
+    return code is String && code.trim().isNotEmpty ? code.trim() : null;
+  }
+
+  static String? _extractRawMessage(Map<String, dynamic> body) {
+    for (final key in ['msg', 'message', 'error_description', 'error']) {
+      final value = body[key];
+      if (value is String && value.trim().isNotEmpty) {
+        return value.trim();
+      }
+    }
+    return null;
+  }
+
+  static int _parseRetryAfter(Map<String, String> headers) {
+    for (final entry in headers.entries) {
+      if (entry.key.toLowerCase() == 'retry-after') {
+        final parsed = int.tryParse(entry.value.trim());
+        if (parsed != null && parsed > 0) return parsed;
+      }
+    }
+    return 60;
+  }
+
   /// Penerjemah terpusat galat Supabase Auth ke Bahasa Indonesia yang ramah & jelas
-  static String translateAuthError(String? rawError) {
+  static String translateAuthError(
+    String? rawError, {
+    int? statusCode,
+    String? errorCode,
+  }) {
+    final code = (errorCode ?? '').trim().toLowerCase();
+    final lower = (rawError ?? '').trim().toLowerCase();
+
+    if (statusCode == 429 ||
+        code == 'over_email_send_rate_limit' ||
+        code == 'over_request_rate_limit' ||
+        lower.contains('over_email_send_rate_limit') ||
+        lower.contains('email rate limit') ||
+        lower.contains('rate limit') ||
+        lower.contains('too many requests') ||
+        lower.contains('for security purposes')) {
+      return 'Terlalu banyak percobaan dalam waktu singkat. Silakan tunggu beberapa menit lalu coba lagi, atau lanjutkan sebagai tamu.';
+    }
+
+    if (code == 'user_already_exists' ||
+        code == 'email_exists' ||
+        lower.contains('user already registered') ||
+        lower.contains('already been registered') ||
+        lower.contains('already registered')) {
+      return 'Email sudah terdaftar, silakan masuk.';
+    }
+
     if (rawError == null || rawError.trim().isEmpty) {
       return 'Terjadi kendala pada sistem. Silakan coba kembali.';
     }
-    final lower = rawError.toLowerCase();
 
     if (lower.contains('invalid login credentials') ||
         lower.contains('invalid_grant')) {
@@ -47,24 +116,20 @@ class AuthService {
     if (lower.contains('email not confirmed')) {
       return 'Email kamu belum dikonfirmasi. Silakan buka email kamu dan klik tautan verifikasi sebelum masuk.';
     }
-    if (lower.contains('user already registered') ||
-        lower.contains('already been registered')) {
-      return 'Email ini sudah terdaftar. Silakan masuk menggunakan kata sandi kamu atau gunakan fitur Lupa Kata Sandi.';
-    }
-    if (lower.contains('password should be at least 6 characters')) {
+    if (lower.contains('password should be at least 6 characters') ||
+        code == 'weak_password') {
       return 'Kata sandi harus terdiri dari minimal 6 karakter.';
     }
     if (lower.contains('signup requires a valid password')) {
       return 'Pendaftaran memerlukan kata sandi yang valid.';
     }
-    if (lower.contains('unable to validate email address') ||
-        lower.contains('invalid email')) {
-      return 'Format alamat email tidak valid.';
+    if (code == 'signup_disabled' || lower.contains('signups not allowed')) {
+      return 'Pendaftaran akun baru sementara dinonaktifkan.';
     }
-    if (lower.contains('rate limit') ||
-        lower.contains('too many requests') ||
-        lower.contains('over email rate limit')) {
-      return 'Terlalu banyak permintaan. Silakan tunggu beberapa saat lagi.';
+    if (lower.contains('unable to validate email address') ||
+        lower.contains('invalid email') ||
+        code == 'email_address_invalid') {
+      return 'Format alamat email tidak valid.';
     }
     if (lower.contains('user not found')) {
       return 'Akun dengan email ini tidak ditemukan.';
@@ -73,9 +138,6 @@ class AuthService {
         lower.contains('otp_expired') ||
         lower.contains('invalid token')) {
       return 'Kode OTP verifikasi telah kedaluwarsa atau tidak valid.';
-    }
-    if (lower.contains('for security purposes')) {
-      return 'Demi keamanan, silakan tunggu beberapa saat sebelum meminta pengiriman ulang.';
     }
     if (lower.contains('network') ||
         lower.contains('connection refused') ||
@@ -125,51 +187,146 @@ class AuthService {
     required String password,
     required String name,
   }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    final cleanName = name.trim();
+
+    if (cleanName.isEmpty) {
+      return const AuthResult(
+        success: false,
+        message: 'Nama lengkap tidak boleh kosong.',
+      );
+    }
+    if (!_emailRegex.hasMatch(cleanEmail)) {
+      return const AuthResult(
+        success: false,
+        message: 'Format alamat email tidak valid.',
+      );
+    }
+    if (password.length < 6) {
+      return const AuthResult(
+        success: false,
+        message: 'Kata sandi harus terdiri dari minimal 6 karakter.',
+      );
+    }
+
     try {
       final response = await _client
           .post(
             Uri.parse('$_baseUrl/signup'),
             headers: _headers,
             body: jsonEncode({
-              'email': email,
+              'email': cleanEmail,
               'password': password,
-              'data': {'name': name, 'full_name': name},
+              'data': {'name': cleanName, 'full_name': cleanName},
             }),
           )
           .timeout(const Duration(seconds: 15));
 
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      final body = _parseJsonBody(response.body);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final user =
             (body['user'] as Map<String, dynamic>?) ??
             (body.containsKey('id') ? body : null);
+        final session = body['session'] as Map<String, dynamic>?;
+        final topToken = body['access_token'] as String?;
+        final sessionToken = session?['access_token'] as String?;
+        final accessToken = (topToken != null && topToken.isNotEmpty)
+            ? topToken
+            : sessionToken;
+        final hasSession = accessToken != null && accessToken.isNotEmpty;
+
+        // Supabase menyembunyikan email terdaftar di endpoint /signup publik
+        // dengan mengembalikan user bertipe identities kosong dan tanpa session.
+        final identities = user?['identities'];
+        if (!hasSession && identities is List && identities.isEmpty) {
+          return AuthResult(
+            success: false,
+            alreadyRegistered: true,
+            errorCode: 'user_already_exists',
+            userEmail: cleanEmail,
+            message: 'Email sudah terdaftar, silakan masuk.',
+          );
+        }
+
         final meta = user?['user_metadata'] as Map<String, dynamic>?;
         final resolvedName =
-            meta?['name'] as String? ?? meta?['full_name'] as String? ?? name;
+            meta?['name'] as String? ?? meta?['full_name'] as String? ?? cleanName;
 
-        // Cek apakah Supabase memerlukan konfirmasi email
-        final hasSession = body.containsKey('session') && body['session'] != null;
-        final isConfirmed = user?['confirmed_at'] != null;
-        final needsConfirmation = !hasSession || !isConfirmed;
+        if (hasSession) {
+          return AuthResult(
+            success: true,
+            requiresEmailConfirmation: false,
+            accessToken: accessToken,
+            userName: resolvedName,
+            userEmail: cleanEmail,
+            message: 'Akun berhasil dibuat! Selamat datang, $resolvedName.',
+          );
+        }
 
         return AuthResult(
           success: true,
-          requiresEmailConfirmation: needsConfirmation,
-          message: needsConfirmation
-              ? 'Pendaftaran berhasil! Kami telah mengirimkan tautan konfirmasi ke $email. Silakan periksa kotak masuk atau spam email Anda dan klik konfirmasi sebelum masuk.'
-              : 'Akun berhasil dibuat! Silakan masuk.',
+          requiresEmailConfirmation: true,
+          message:
+              'Pendaftaran berhasil! Kami telah mengirimkan tautan konfirmasi ke $cleanEmail. Silakan periksa kotak masuk atau spam email Anda dan klik konfirmasi sebelum masuk.',
           userName: resolvedName,
-          userEmail: email,
+          userEmail: cleanEmail,
         );
       } else {
-        final rawMsg =
-            body['msg'] as String? ??
-            body['message'] as String? ??
-            body['error_description'] as String?;
+        final errorCode = _extractErrorCode(body);
+        final rawMsg = _extractRawMessage(body);
+        final lowerCode = (errorCode ?? '').toLowerCase();
+        final lowerMsg = (rawMsg ?? '').toLowerCase();
+
+        final isRateLimited =
+            response.statusCode == 429 ||
+            lowerCode == 'over_email_send_rate_limit' ||
+            lowerCode == 'over_request_rate_limit' ||
+            lowerMsg.contains('over_email_send_rate_limit') ||
+            lowerMsg.contains('rate limit') ||
+            lowerMsg.contains('too many requests');
+
+        if (isRateLimited) {
+          return AuthResult(
+            success: false,
+            rateLimited: true,
+            retryAfterSeconds: _parseRetryAfter(response.headers),
+            errorCode: errorCode,
+            userEmail: cleanEmail,
+            message: translateAuthError(
+              rawMsg,
+              statusCode: response.statusCode,
+              errorCode: errorCode,
+            ),
+          );
+        }
+
+        final isAlreadyRegistered =
+            lowerCode == 'user_already_exists' ||
+            lowerCode == 'email_exists' ||
+            lowerMsg.contains('already registered') ||
+            lowerMsg.contains('already been registered') ||
+            lowerMsg.contains('already exists');
+
+        if (isAlreadyRegistered) {
+          return AuthResult(
+            success: false,
+            alreadyRegistered: true,
+            errorCode: errorCode,
+            userEmail: cleanEmail,
+            message: 'Email sudah terdaftar, silakan masuk.',
+          );
+        }
+
         return AuthResult(
           success: false,
-          message: translateAuthError(rawMsg),
+          errorCode: errorCode,
+          userEmail: cleanEmail,
+          message: translateAuthError(
+            rawMsg,
+            statusCode: response.statusCode,
+            errorCode: errorCode,
+          ),
         );
       }
     } catch (e) {
@@ -186,16 +343,30 @@ class AuthService {
     required String email,
     required String password,
   }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    if (!_emailRegex.hasMatch(cleanEmail)) {
+      return const AuthResult(
+        success: false,
+        message: 'Format alamat email tidak valid.',
+      );
+    }
+    if (password.isEmpty) {
+      return const AuthResult(
+        success: false,
+        message: 'Kata sandi wajib diisi.',
+      );
+    }
+
     try {
       final response = await _client
           .post(
             Uri.parse('$_baseUrl/token?grant_type=password'),
             headers: _headers,
-            body: jsonEncode({'email': email, 'password': password}),
+            body: jsonEncode({'email': cleanEmail, 'password': password}),
           )
           .timeout(const Duration(seconds: 15));
 
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      final body = _parseJsonBody(response.body);
 
       if (response.statusCode == 200) {
         final user =
@@ -205,21 +376,31 @@ class AuthService {
         final resolvedName =
             meta?['name'] as String? ??
             meta?['full_name'] as String? ??
-            email.split('@').first;
+            cleanEmail.split('@').first;
         return AuthResult(
           success: true,
           accessToken: body['access_token'] as String?,
           userName: resolvedName,
-          userEmail: email,
+          userEmail: cleanEmail,
         );
       } else {
-        final rawMsg =
-            body['error_description'] as String? ??
-            body['msg'] as String? ??
-            body['message'] as String?;
+        final errorCode = _extractErrorCode(body);
+        final rawMsg = _extractRawMessage(body);
+        final isRateLimited =
+            response.statusCode == 429 ||
+            (errorCode ?? '').toLowerCase() == 'over_email_send_rate_limit' ||
+            (errorCode ?? '').toLowerCase() == 'over_request_rate_limit';
         return AuthResult(
           success: false,
-          message: translateAuthError(rawMsg),
+          rateLimited: isRateLimited,
+          retryAfterSeconds: isRateLimited ? _parseRetryAfter(response.headers) : null,
+          errorCode: errorCode,
+          userEmail: cleanEmail,
+          message: translateAuthError(
+            rawMsg,
+            statusCode: response.statusCode,
+            errorCode: errorCode,
+          ),
         );
       }
     } catch (e) {

@@ -579,15 +579,19 @@ void main() {
     );
     expect(
       AuthService.translateAuthError('User already registered'),
-      contains('Email ini sudah terdaftar'),
+      equals('Email sudah terdaftar, silakan masuk.'),
     );
     expect(
       AuthService.translateAuthError('Password should be at least 6 characters'),
       contains('Kata sandi harus terdiri dari minimal 6 karakter'),
     );
     expect(
-      AuthService.translateAuthError('over email rate limit'),
-      contains('Terlalu banyak permintaan'),
+      AuthService.translateAuthError(
+        'email rate limit exceeded',
+        statusCode: 429,
+        errorCode: 'over_email_send_rate_limit',
+      ),
+      contains('Terlalu banyak percobaan'),
     );
   });
 
