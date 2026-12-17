@@ -9,7 +9,13 @@ const AuthService = {
     if (lower.indexOf('email not confirmed') !== -1 || lower.indexOf('email_not_confirmed') !== -1) {
       return 'Email kamu belum dikonfirmasi. Silakan buka kotak masuk (atau spam) email kamu dan klik tautan konfirmasi pendaftaran sebelum masuk.';
     }
-    if (lower.indexOf('invalid login credentials') !== -1 || lower.indexOf('invalid_credentials') !== -1 || lower.indexOf('invalid') !== -1) {
+    if (lower.indexOf('email address') !== -1 && lower.indexOf('invalid') !== -1) {
+      return 'Alamat email tidak valid atau ditolak server (hindari email dummy seperti test@gmail.com). Gunakan alamat email aktif yang asli.';
+    }
+    if (lower.indexOf('rate limit') !== -1 || lower.indexOf('too many requests') !== -1) {
+      return 'Terlalu banyak percobaan dalam waktu singkat. Silakan tunggu beberapa menit lalu coba lagi.';
+    }
+    if (lower.indexOf('invalid login credentials') !== -1 || lower.indexOf('invalid_credentials') !== -1) {
       return 'Email atau kata sandi salah, atau akun ini belum terdaftar. Silakan periksa kembali atau klik tab "Daftar Akun" untuk membuat akun baru.';
     }
     if (lower.indexOf('user already registered') !== -1 || lower.indexOf('already been registered') !== -1) {
@@ -17,6 +23,9 @@ const AuthService = {
     }
     if (lower.indexOf('password should be at least 6') !== -1) {
       return 'Kata sandi minimal harus 6 karakter.';
+    }
+    if (lower.indexOf('invalid') !== -1) {
+      return 'Data yang dimasukkan tidak valid. Periksa kembali format email dan kata sandi Anda.';
     }
     return raw;
   },
@@ -36,7 +45,7 @@ const AuthService = {
         })
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (response.ok) {
         return {
           success: true,
@@ -46,13 +55,14 @@ const AuthService = {
       } else {
         return {
           success: false,
-          message: this.translateError(data.msg || data.message || data.error_description)
+          message: this.translateError(data.msg || data.message || data.error_description || `Gagal mendaftar (${response.status}).`)
         };
       }
     } catch (e) {
+      console.error('Supabase signUp error:', e);
       return {
         success: false,
-        message: 'Koneksi gagal. Periksa sambungan internet Anda.'
+        message: 'Koneksi ke server autentikasi gagal. Periksa sambungan internet Anda atau muat ulang halaman.'
       };
     }
   },
@@ -71,7 +81,7 @@ const AuthService = {
         })
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (response.ok) {
         const user = data.user || {};
         const meta = user.user_metadata || {};
@@ -93,13 +103,14 @@ const AuthService = {
       } else {
         return {
           success: false,
-          message: this.translateError(data.error_description || data.msg || data.message)
+          message: this.translateError(data.error_description || data.msg || data.message || `Gagal masuk (${response.status}).`)
         };
       }
     } catch (e) {
+      console.error('Supabase signIn error:', e);
       return {
         success: false,
-        message: 'Koneksi gagal. Periksa sambungan internet Anda.'
+        message: 'Koneksi ke server autentikasi gagal. Periksa sambungan internet Anda atau muat ulang halaman.'
       };
     }
   },
