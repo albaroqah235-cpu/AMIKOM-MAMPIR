@@ -7,8 +7,8 @@
  * Seluruh akses data klien dikontrol oleh Supabase Row Level Security (RLS) menggunakan Anon Key.
  */
 const AppConfig = {
-  supabaseUrl: 'https://vdqdithxujxvzyybjtpn.supabase.co',
-  supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZkcWRpdGh4dWp4dnp5eWJqdHBuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMyMzA2NTIsImV4cCI6MjEwODgwNjY1Mn0.7zE0gLxh0a2DNzdVcRfTj3EZDaqXWZ09kL5gcXTETXY',
+  supabaseUrl: 'https://kolvgypvfszibnxewmzh.supabase.co',
+  supabaseAnonKey: 'sb_publishable_EZX-8UQq5SYABF4g8sBSnQ_09hF4SNO',
   googleMapsApiKey: 'AIzaSyDRpM6qUNluR7y-yP-k0UEhSrNQQ84A9nI',
   googlePlacesApiKey: 'AIzaSyDMJEEWy4XuVJSIzvzEVKS6zfwtVjGSYGk',
   googleRoutesApiKey: 'AIzaSyBucKKuasjZSWCt8DfCCTfw6omaV-qlqX8',

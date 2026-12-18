@@ -2,18 +2,18 @@
 class ApiConfig {
   static const String supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'https://vdqdithxujxvzyybjtpn.supabase.co',
+    defaultValue: 'https://kolvgypvfszibnxewmzh.supabase.co',
   );
 
   static const String supabaseAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
     defaultValue:
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZkcWRpdGh4dWp4dnp5eWJqdHBuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMyMzA2NTIsImV4cCI6MjEwODgwNjY1Mn0.7zE0gLxh0a2DNzdVcRfTj3EZDaqXWZ09kL5gcXTETXY',
+        'sb_publishable_EZX-8UQq5SYABF4g8sBSnQ_09hF4SNO',
   );
 
   static const String supabasePublishableKey = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
-    defaultValue: 'sb_publishable_9-reGMqpk71zyWtbiBvOQA_kjQ9sbmS',
+    defaultValue: 'sb_publishable_EZX-8UQq5SYABF4g8sBSnQ_09hF4SNO',
   );
 
   /// Service role key & backend secrets must NEVER be hardcoded into the client app.

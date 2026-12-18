@@ -102,8 +102,8 @@ Aplikasi admin terpisah berada di [desktop/](desktop/). Jalankan:
 cd desktop
 flutter pub get
 flutter run -d windows \
-  --dart-define=SUPABASE_URL=https://vdqdithxujxvzyybjtpn.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZkcWRpdGh4dWp4dnp5eWJqdHBuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMyMzA2NTIsImV4cCI6MjEwODgwNjY1Mn0.7zE0gLxh0a2DNzdVcRfTj3EZDaqXWZ09kL5gcXTETXY
+  --dart-define=SUPABASE_URL=https://kolvgypvfszibnxewmzh.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=sb_publishable_EZX-8UQq5SYABF4g8sBSnQ_09hF4SNO
 ```
 
 Ganti `-d linux` dengan `-d windows` atau `-d macos`. Login memakai akun
